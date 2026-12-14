@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>K-평균 군집화 실습</title>
+<meta name="claude:search" content="두 개의 탭으로 구성됩니다. 대용량 자동 실행 탭에서는 1만 개 데이터를 원하는 K로 자동 군집화하는 애니메이션과 엘보우 방법을 볼 수 있습니다. 비지도학습의 K-평균(K-means) 군집화를 한 단계씩 직접 해보는 실습 웹앱입니다. 그래프에 점을 찍고, 초기 중심점 3개를 골라 직접 놓거나 좌표로 정하거나 끌어 옮긴 뒤, 유클리드 거리를 계산해 점을 할당하고 평균으로 중심점을 다시 잡는 과정을 수렴할 때까지 반복합니다. 마지막에는 새 자료를 입력해 가장 가까운 군집으로 분류합니다. 산점도와 계산식, 거리표, 반복 기록이 함께 보이는 학습용 시뮬레이터입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10151b);--ink:light-dark(#15181c,#eceff2);--mut:light-dark(#5b626c,#9ba4ae);--line:light-dark(#e3e5e8,#27303a);--card:light-dark(#f4f5f6,#171e26);--band:light-dark(#15181c,#080b0f);--c1:#e4572e;--c2:#1f8a9c;--c3:#d99a1e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans KR","Noto Sans KR",sans-serif;font-weight:600;line-height:1.15;margin:0}
+.scroll{overflow-x:auto}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+button,input{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--band);color:#f3f4f6;padding:28px 0 26px}
+header h1{font-size:clamp(30px,4.4vw,46px);line-height:1.05}
+header p{margin:10px 0 0;color:#b9c0c8;max-width:68ch}
+header .k{display:inline-flex;gap:6px;margin-left:6px;vertical-align:middle}
+header .k i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.tabs button{min-height:44px;padding:8px 18px;border-radius:99px;border:1.5px solid #5b636d;background:transparent;color:#e9ecef;font:inherit;font-weight:500;cursor:pointer}
+.tabs button[aria-selected=true]{background:#fff;color:#15181c;border-color:#fff}
+.tabs button:focus-visible{outline:3px solid var(--c3);outline-offset:2px}
+</style>
+<header><div class="wrap">
+<h1>K-평균 군집화, 직접 해보기</h1>
+<p>K = 3<span class="k"><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i></span> · 초기 중심점을 놓고, 유클리드 거리로 점을 나누고, 평균으로 중심점을 옮기는 일을 군집이 더 바뀌지 않을 때까지 반복합니다. 단계별 실습으로 계산을 하나씩 따라가고, 대용량 자동 실행에서 1만 개 데이터를 원하는 K로 군집화해 보세요.</p>
+<div class="tabs" role="tablist"><button role="tab" id="tb-step" aria-controls="tabStep" aria-selected="true" data-tab="step">단계별 실습 (K = 3)</button><button role="tab" id="tb-auto" aria-controls="tabAuto" aria-selected="false" data-tab="auto">대용량 자동 실행 (K = n)</button></div>
+</div></header>
+<div id="tabStep" role="tabpanel" aria-labelledby="tb-step">
+
+<style>
+main.wrap{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:28px;padding-top:24px;padding-bottom:28px;align-items:start}
+@media(max-width:880px){main.wrap{grid-template-columns:minmax(0,1fr)}}
+.plotbox{background:var(--card);border-radius:16px;padding:10px}
+#plot{width:100%;height:auto;display:block;touch-action:manipulation;cursor:crosshair;user-select:none}
+#plot .g{stroke:var(--line);stroke-width:1}
+#plot .ax{stroke:var(--mut);stroke-width:1.4}
+#plot .t{fill:var(--mut);font-size:13px;font-family:"Noto Sans KR",sans-serif}
+#plot .pl{fill:var(--mut);font-size:12px;font-family:"Noto Sans KR",sans-serif}
+#plot .pt{stroke:var(--card);stroke-width:2}
+#plot .cs{stroke:var(--ink);stroke-width:3}
+#plot .cl{font-size:15px;font-weight:700;font-family:"IBM Plex Sans KR",sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:4}
+#plot .lbl{font-size:14px;font-weight:700;font-family:"Noto Sans KR",sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:5}
+#plot .halo{fill:none;stroke:var(--ink);stroke-width:2.5}
+#plot .nd{stroke:var(--ink);stroke-width:2}
+#hint{margin:8px 6px 2px;color:var(--mut);font-size:14px}
+.side{display:flex;flex-direction:column;gap:16px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.steps li{display:flex}
+.steps button{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px 6px 6px;border-radius:99px;border:1.5px solid transparent;background:var(--card);font:inherit;font-size:14px;color:var(--ink);cursor:pointer}
+.steps button:hover:not(:disabled){border-color:var(--ink)}
+.steps button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.steps button:disabled{color:var(--mut);opacity:.55;cursor:not-allowed}
+.steps b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;background:var(--line);color:var(--ink)}
+.steps .ok b{background:var(--c2);color:#fff}
+.steps .on{background:var(--ink);color:var(--bg)}.steps .on b{background:var(--c1);color:#fff}
+.stepnote{font-size:13px;color:var(--mut);margin:-8px 0 0}
+#panel h2{font-size:26px;margin-bottom:6px}
+#panel p{margin:6px 0 12px}
+#panel .sub{color:var(--mut);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer;font-weight:500}
+.btn:hover{background:var(--card)}
+.btn:focus-visible,input:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.btn.pri{background:var(--ink);color:var(--bg)}
+.btn.pri:hover{opacity:.88}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.kc{border-color:var(--k);display:inline-flex;align-items:center;gap:8px}
+.btn.kc::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--k)}
+.eq{padding:8px 12px;margin:6px 0;border-left:4px solid var(--k);background:var(--card);border-radius:0 8px 8px 0;font-variant-numeric:tabular-nums;font-size:15px;overflow-wrap:anywhere}
+.eq.win{background:color-mix(in srgb,var(--k) 16%,var(--card))}
+.eq strong{font-size:16px}
+.res{font-size:18px;font-weight:700;margin:10px 0}
+.res span{color:var(--k)}
+.good{color:var(--c2);font-weight:700}.bad{color:var(--c1);font-weight:700}
+.prog{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 10px}
+.prog i{display:block;height:100%;background:var(--c2)}
+.ck{border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--card);border-top:4px solid var(--k)}
+.ck h3{font-size:17px;color:var(--k);margin-bottom:4px}
+.ck div{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:15px}
+.ck table{margin:8px 0;font-size:15px}
+.ck tr.sum td{border-top:2px solid var(--ink);font-weight:700}
+.ck tr.avg td{font-weight:700;color:var(--k);background:color-mix(in srgb,var(--k) 12%,var(--bg))}
+.how{margin-top:10px;padding-top:10px;border-top:1px dashed var(--mut);font-size:15px}
+.how p{margin:6px 0}
+.how .eq{background:var(--bg);line-height:1.8}
+.verdict{background:var(--k);color:#fff;border-radius:14px;padding:14px 18px;margin:12px 0}
+.verdict div{font-size:24px;font-weight:700;font-family:"IBM Plex Sans KR",sans-serif;line-height:1.3}
+.verdict small{display:block;font-size:14px;opacity:.95}
+.dbars{margin:10px 0}
+.dbars div{display:grid;grid-template-columns:4.5em minmax(0,1fr) 3.5em;gap:10px;align-items:center;margin:6px 0;font-size:15px;font-variant-numeric:tabular-nums}
+.dbars i{height:18px;background:var(--line);border-radius:6px;overflow:hidden}
+.dbars em{display:block;height:100%;background:var(--k);opacity:.45}
+.dbars .win em{opacity:1}.dbars .win b,.dbars .win span{color:var(--k);font-weight:700}
+.warn{background:color-mix(in srgb,var(--c3) 20%,var(--bg));border-radius:10px;padding:8px 12px;font-size:14px}
+.empty{color:var(--mut);border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center}
+.why{background:var(--card);border-radius:12px;padding:10px 14px;font-size:15px;margin:10px 0}
+.cl3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.cl3 div{background:var(--card);border-radius:10px;padding:8px 10px;border-left:4px solid var(--k);font-variant-numeric:tabular-nums;font-size:15px}
+.cl3 b{color:var(--k);display:block}
+form.in{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
+form.in label{display:flex;flex-direction:column;font-size:14px;color:var(--mut)}
+.cedit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+@media(max-width:520px){.cedit{grid-template-columns:minmax(0,1fr)}}
+.cedit>div{background:var(--card);border-radius:12px;padding:8px;border:2px solid transparent;border-top:4px solid var(--k)}
+.cedit>div.sel{border-color:var(--k)}
+.cedit button{width:100%;min-height:40px;border:0;border-radius:8px;background:transparent;color:var(--k);font-weight:700;cursor:pointer;text-align:left;padding:4px 6px}
+.cedit label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--mut);margin-top:4px}
+.cedit input{width:100%;min-height:40px;font-size:16px;padding:4px 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+textarea{width:100%;min-height:120px;font:15px/1.5 ui-monospace,monospace;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+details{margin:10px 0;background:var(--card);border-radius:12px;padding:10px 12px}
+summary{cursor:pointer;font-weight:500;min-height:28px}
+.chip button{border:0;background:transparent;color:var(--ink);cursor:pointer;font-size:15px;padding:0 0 0 4px;min-width:24px;min-height:24px}
+form.in input{width:110px;min-height:44px;font-size:16px;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--k) 18%,transparent);font-size:14px;font-variant-numeric:tabular-nums}
+.note{font-size:14px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+</style>
+<main class="wrap">
+<section>
+<div class="plotbox"><svg id="plot" viewBox="0 0 520 520" role="img" aria-label="군집화 산점도"></svg></div>
+<p id="hint"></p>
+</section>
+<section class="side">
+<ol class="steps" id="steps"></ol>
+<p class="stepnote">단계를 누르면 그 단계를 마지막으로 본 상태로 바로 이동합니다. 아직 거치지 않은 단계는 누를 수 없어요.</p>
+<div id="panel"></div>
+</section>
+</main>
+
+<style>
+.lower{background:var(--card);padding:28px 0 36px}
+.lower .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media(max-width:880px){.lower .wrap{grid-template-columns:minmax(0,1fr)}}
+.lower h2{font-size:24px;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px;background:var(--bg);border-radius:12px;overflow:hidden}
+th,td{padding:7px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:500;color:var(--mut);font-size:14px}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{background:color-mix(in srgb,var(--c2) 14%,var(--bg))}
+td.m{font-weight:700;color:var(--k)}
+.hrow{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;margin:8px 0;font-variant-numeric:tabular-nums;font-size:15px}
+.hrow .bar{height:22px;background:var(--line);border-radius:6px;overflow:hidden}
+.hrow .bar i{display:block;height:100%;background:var(--c1)}
+.hrow small{grid-column:2/4;color:var(--mut);font-size:13px;margin-top:-6px}
+.concept{margin-top:22px}
+.concept .eq{background:var(--bg);font-size:16px}
+#empty{color:var(--mut)}
+</style>
+<section class="lower"><div class="wrap">
+<div><h2>거리 계산표</h2><div class="scroll"><div id="tbl"></div></div></div>
+<div><h2>반복 기록</h2><div id="log"></div>
+<div class="concept"><h2>알아둘 식</h2>
+<div class="eq" style="--k:var(--c2)">유클리드 거리 d = √((x − cx)² + (y − cy)²)</div>
+<div class="eq" style="--k:var(--c3)">새 중심점 = 그 군집에 속한 점들의 x 평균, y 평균</div>
+<div class="eq" style="--k:var(--c1)">SSE = 모든 점에 대해 (자기 중심점까지 거리)²의 합 · 작을수록 군집이 촘촘함</div>
+</div></div>
+</div></section>
+</div>
+<div id="tabAuto" role="tabpanel" aria-labelledby="tb-auto" hidden>
+<style>
+#cv{width:100%;aspect-ratio:1;display:block}
+.stage{display:flex;flex-wrap:wrap;gap:6px;margin:10px 4px 0;align-items:center;font-size:14px;color:var(--mut)}
+.stage span{padding:5px 12px;border-radius:99px;background:var(--card)}
+.stage span.on{background:var(--ink);color:var(--bg)}
+.stage span.fin{background:var(--c2);color:#fff}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.big div{background:var(--card);border-radius:12px;padding:10px 12px}
+.big small{display:block;color:var(--mut);font-size:13px}
+.big b{display:block;font-size:clamp(24px,3.2vw,34px);line-height:1.1;font-family:"IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.status{margin:10px 0 0;font-size:15px}
+.status.ok{color:var(--c2);font-weight:700}
+.ctrl h2{font-size:22px;margin:0 0 6px}
+.krow{display:flex;align-items:center;gap:14px}
+.krow input{flex:1;accent-color:var(--c1);min-height:44px}
+.krow output{font:600 40px/1 "IBM Plex Sans KR",sans-serif;min-width:1.6em;text-align:right}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.seg label{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:10px;background:var(--card);cursor:pointer;min-height:44px;font-size:15px}
+.seg label:has(input:checked){outline:2px solid var(--ink)}
+.spd{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.spd input{flex:1;accent-color:var(--c2);min-height:44px}
+.dctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0}
+.dctl label{display:flex;flex-direction:column;font-size:14px;color:var(--mut)}
+.dctl select,.dctl input{min-height:44px;font-size:16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:4px 8px}
+.dctl input[type=range]{border:0;padding:0;accent-color:var(--c3)}
+.sz div{display:grid;grid-template-columns:3em minmax(0,1fr) 4.5em;gap:8px;align-items:center;margin:4px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.sz i{height:14px;background:var(--line);border-radius:5px;overflow:hidden}
+.sz em{display:block;height:100%;background:var(--k)}
+.sz b{color:var(--k)}
+#sse{width:100%;height:200px;display:block;background:var(--bg);border-radius:12px}
+#sse text{fill:var(--mut);font-size:12px;font-family:"Noto Sans KR",sans-serif}
+.elb button.r{display:grid;grid-template-columns:3.6em minmax(0,1fr) 7.5em;gap:8px;align-items:center;width:100%;margin:4px 0;padding:4px 8px;border:1.5px solid transparent;border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;min-height:36px;font-variant-numeric:tabular-nums;text-align:left}
+.elb button.r:hover{border-color:var(--ink)}
+.elb button.r i{height:14px;background:var(--line);border-radius:5px;overflow:hidden}
+.elb button.r em{display:block;height:100%;background:var(--c3)}
+.elb button.r.cur{border-color:var(--c1)}
+.elb button.r.knee em{background:var(--c1)}
+.elb .tag{color:var(--c1);font-weight:700}
+</style>
+<main class="wrap">
+<section>
+<div class="plotbox"><canvas id="cv" role="img" aria-label="대용량 데이터 군집화 산점도"></canvas></div>
+<div class="stage" id="stage"></div>
+</section>
+<section class="side">
+<div><div class="big" id="big"></div><p class="status" id="status"></p></div>
+<div class="ctrl">
+<h2>군집 수 K</h2>
+<div class="krow"><input type="range" id="kr" min="2" max="10" value="4" aria-label="군집 수 K"><output id="ko">4</output></div>
+<div class="seg" role="radiogroup" aria-label="초기 중심점 고르는 방법">
+<label><input type="radio" name="ini" value="rand" checked>무작위 점 K개</label>
+<label><input type="radio" name="ini" value="pp">K-means++ (서로 멀리)</label>
+</div>
+<div class="row"><button class="btn pri" id="play">자동 실행</button><button class="btn" id="one">한 번 반복</button><button class="btn" id="rst">새 초기 중심점</button></div>
+<div class="spd">느리게<input type="range" id="sp" min="0" max="100" value="55" aria-label="실행 속도">빠르게</div>
+</div>
+<details><summary>데이터 바꾸기</summary>
+<div class="dctl">
+<label>점 개수<select id="dn"><option value="1000">1,000개</option><option value="5000">5,000개</option><option value="10000" selected>10,000개</option><option value="20000">20,000개</option></select></label>
+<label>모양<select id="dshape"><option value="blob" selected>뭉친 그룹</option><option value="uni">고르게 퍼짐</option></select></label>
+<label>숨은 그룹 수 <span id="dgo">5</span><input type="range" id="dg" min="2" max="9" value="5"></label>
+<label>퍼짐 정도 <span id="dso">보통</span><input type="range" id="ds" min="3" max="14" value="6"></label>
+</div>
+<button class="btn" id="gen">새 데이터 만들기</button>
+<p class="sub">데이터는 무작위로 생성한 가상 자료입니다. 숨은 그룹 수와 K가 같으면 원래 그룹을 잘 찾아내는지 비교해 보세요.</p>
+</details>
+<div><h2 style="font-size:20px;margin-bottom:6px">군집별 점 개수</h2><div class="sz" id="sizes"></div></div>
+</section>
+</main>
+<section class="lower"><div class="wrap">
+<div><h2>반복할수록 줄어드는 SSE</h2><svg id="sse"></svg>
+<p class="sub">처음 몇 번의 반복에서 SSE가 크게 줄고, 그 뒤로는 거의 변하지 않다가 바뀐 점이 0개가 되면 멈춥니다.</p></div>
+<div class="elb"><h2>K는 몇 개가 좋을까?</h2>
+<p class="sub">K를 1부터 10까지 바꿔 가며 끝까지 군집화한 뒤 최종 SSE를 비교합니다. K가 커지면 SSE는 늘 줄어들지만, 줄어드는 폭이 갑자기 작아지는 꺾이는 지점(엘보우)이 적당한 K입니다. 줄을 누르면 그 K로 바뀝니다.</p>
+<button class="btn" id="eb">K = 1~10 비교하기</button><div id="elbow"></div></div>
+</div></section>
+</div>
+
+<script>
+{
+const COL=['#e4572e','#1f8a9c','#d99a1e'];
+const W=520,P=44,U=(W-2*P)/10;
+const X=x=>P+x*U, Y=y=>W-P-y*U;
+const SAMPLE=[[1.5,2.0],[2.0,1.0],[2.5,2.5],[1.0,1.5],[6.5,2.0],[7.5,3.0],[8.0,2.0],[7.0,1.5],[4.5,7.5],[5.5,8.5],[5.0,7.0],[6.0,8.0]];
+const r1=v=>Math.round(v*10)/10;
+const f=v=>(Math.round(v*100)/100).toFixed(2);
+const f1=v=>v.toFixed(1);
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const argmin=a=>a.indexOf(Math.min(...a));
+const plot=document.getElementById('plot'),panel=document.getElementById('panel');
+const S={phase:'data',pts:[],cen:[],iter:0,ai:0,changes:0,hist:[],trail:[[],[],[]],reveal:false,guess:null,score:[0,0],upd:null,last:null,newPts:[],busy:false,msg:'',sel:0,drag:null};
+const dists=p=>S.cen.map(c=>dist(p,c));
+
+function load(arr){S.pts=arr.map(([x,y])=>({x,y,c:-1,d:null}))}
+function resetCluster(){S.conv=false;S.cen=[];S.iter=0;S.ai=0;S.changes=0;S.hist=[];S.trail=[[],[],[]];S.pts=S.pts.filter(p=>!p.added);S.pts.forEach(p=>{p.c=-1;p.d=null});S.newPts=[];S.last=null;S.score=[0,0];S.reveal=false;S.guess=null;S.upd=null;S.msg=''}
+function randData(){
+  const cs=[[2+Math.random()*2,2+Math.random()*2],[6+Math.random()*2,1.5+Math.random()*2.5],[3+Math.random()*4,6.5+Math.random()*2]];
+  const out=[];cs.forEach(([cx,cy])=>{for(let i=0;i<5;i++){const a=Math.random()*6.283,r=Math.random()*1.4;out.push([Math.min(9.8,Math.max(.2,r1(cx+r*Math.cos(a)))),Math.min(9.8,Math.max(.2,r1(cy+r*Math.sin(a))))])}});
+  load(out);
+}
+
+function startAssign(){S.conv=false;S.phase='assign';S.iter++;S.ai=0;S.changes=0;S.pts.forEach(p=>p.d=null);S.reveal=false;S.guess=null;S.last=null;
+  if(S.iter===1)S.trail=S.cen.map(c=>[{x:c.x,y:c.y}]);}
+function assignCur(){const p=S.pts[S.ai];const ds=dists(p);const k=argmin(ds);if(p.c!==k)S.changes++;p.c=k;p.d=ds;S.ai++;S.reveal=false;S.guess=null;if(S.ai>=S.pts.length)finishAssign()}
+function finishAssign(){
+  const sse=S.pts.reduce((s,p)=>s+p.d[p.c]**2,0);
+  S.hist.push({iter:S.iter,sse,changes:S.changes});
+  if(S.iter>1&&S.changes===0){S.phase='done';S.conv=true;return}
+  S.phase='update';
+  S.upd=S.cen.map((c,k)=>{const m=S.pts.map((p,i)=>({p,i})).filter(o=>o.p.c===k);
+    if(!m.length)return{m,old:{...c},nw:{...c}};
+    return{m,old:{...c},nw:{x:m.reduce((s,o)=>s+o.p.x,0)/m.length,y:m.reduce((s,o)=>s+o.p.y,0)/m.length}}});
+}
+function animate(targets,done){
+  const from=S.cen.map(c=>({...c}));
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.cen=targets.map(t=>({...t}));done();return}
+  S.busy=true;const t0=performance.now();
+  const step=now=>{const t=Math.min(1,(now-t0)/750);const e=t<.5?2*t*t:1-((-2*t+2)**2)/2;
+    S.cen=from.map((a,k)=>({x:a.x+(targets[k].x-a.x)*e,y:a.y+(targets[k].y-a.y)*e}));drawPlot();
+    if(t<1)requestAnimationFrame(step);else{S.cen=targets.map(t=>({...t}));S.busy=false;done()}};
+  requestAnimationFrame(step);
+}
+
+function drawPlot(){
+  plot.style.touchAction=S.phase==='data'||S.phase==='init'?'none':'manipulation';
+  let s='';
+  const showRegion=(S.phase==='done'||S.phase==='predict')&&S.cen.length===3&&!S.busy;
+  if(showRegion){const n=40,c=10/n;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const k=argmin(dists({x:(i+.5)*c,y:(j+.5)*c}));s+=`<rect x="${X(i*c)}" y="${Y((j+1)*c)}" width="${U*c+.5}" height="${U*c+.5}" fill="${COL[k]}" opacity=".11"/>`}}
+  for(let i=0;i<=10;i++){s+=`<line class="g" x1="${X(i)}" y1="${Y(0)}" x2="${X(i)}" y2="${Y(10)}"/><line class="g" x1="${X(0)}" y1="${Y(i)}" x2="${X(10)}" y2="${Y(i)}"/>`;
+    if(i%2===0)s+=`<text class="t" x="${X(i)}" y="${Y(0)+20}" text-anchor="middle">${i}</text><text class="t" x="${X(0)-10}" y="${Y(i)+4}" text-anchor="end">${i}</text>`}
+  s+=`<line class="ax" x1="${X(0)}" y1="${Y(0)}" x2="${X(10)}" y2="${Y(0)}"/><line class="ax" x1="${X(0)}" y1="${Y(0)}" x2="${X(0)}" y2="${Y(10)}"/>`;
+  s+=`<text class="t" x="${X(10)}" y="${W-6}" text-anchor="end">x 수학 점수 →</text><text class="t" transform="translate(14 ${Y(10)}) rotate(-90)" text-anchor="end">y 영어 점수 →</text>`;
+  S.trail.forEach((tr,k)=>{if(tr.length>1){s+=`<polyline points="${tr.map(p=>X(p.x)+','+Y(p.y)).join(' ')}" fill="none" stroke="${COL[k]}" stroke-width="2" stroke-dasharray="4 4"/>`;tr.slice(0,-1).forEach(p=>s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="none" stroke="${COL[k]}" stroke-width="2"/>`)}});
+  const cur=S.phase==='assign'&&S.ai<S.pts.length?S.pts[S.ai]:null;
+  const lines=(p,show,bold)=>{const ds=dists(p),k=argmin(ds);S.cen.forEach((c,j)=>{const w=bold&&j===k;
+    s+=`<line x1="${X(p.x)}" y1="${Y(p.y)}" x2="${X(c.x)}" y2="${Y(c.y)}" stroke="${COL[j]}" stroke-width="${w?3.5:1.8}" ${w?'':'stroke-dasharray="6 5"'}/>`;
+    s+=`<text class="lbl" x="${(X(p.x)+X(c.x))/2}" y="${(Y(p.y)+Y(c.y))/2-4}" text-anchor="middle" fill="${COL[j]}">${show?f(ds[j]):'?'}</text>`})};
+  if(cur&&S.cen.length===3)lines(cur,S.reveal,S.reveal);
+  if(S.phase==='predict'&&S.last&&!S.last.added)lines(S.last,true,true);
+  S.pts.forEach((p,i)=>{const fill=p.c>=0?COL[p.c]:'#a9afb8';
+    if(p===cur)s+=`<circle class="halo" cx="${X(p.x)}" cy="${Y(p.y)}" r="13"/>`;
+    s+=`<circle class="pt" cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.added?8:7}" fill="${fill}"/>`;
+    s+=`<text class="pl" x="${X(p.x)+9}" y="${Y(p.y)-9}">${p.added?'N'+p.added:'P'+(i+1)}</text>`});
+  S.newPts.forEach((n,j)=>{if(n.joined)return;const x=X(n.x),y=Y(n.y);
+    s+=`<rect class="nd" x="${x-8}" y="${y-8}" width="16" height="16" transform="rotate(45 ${x} ${y})" fill="${COL[n.k]}"/><text class="lbl" x="${x+12}" y="${y-10}" fill="${COL[n.k]}">N${j+1} → C${n.k+1}</text>`});
+  if(S.phase==='predict'&&S.last){const L=S.last,t=`N${S.newPts.length} (${f1(L.x)}, ${f1(L.y)}) → C${L.k+1} 군집`,w=t.length*9.4+24;
+    s+=`<rect x="${W-P-w}" y="8" width="${w}" height="32" rx="16" fill="${COL[L.k]}"/><text x="${W-P-w/2}" y="29" text-anchor="middle" fill="#fff" font-size="16" font-weight="700" font-family="Noto Sans KR,sans-serif">${t}</text>`}
+  S.cen.forEach((c,k)=>{if(!c)return;const x=X(c.x),y=Y(c.y);
+    if(S.phase==='init'&&k===S.sel)s+=`<circle cx="${x}" cy="${y}" r="21" fill="none" stroke="${COL[k]}" stroke-width="3" stroke-dasharray="5 4"/>`;
+    s+=`<circle class="cs" cx="${x}" cy="${y}" r="13" fill="${COL[k]}"/><path d="M${x-6} ${y}H${x+6}M${x} ${y-6}V${y+6}" stroke="#fff" stroke-width="2.6"/><text class="cl" x="${x+17}" y="${y+5}" fill="${COL[k]}">C${k+1}</text>`});
+  plot.innerHTML=s;
+}
+
+const STEPS=['데이터','초기 중심점','거리 계산·할당','중심점 갱신','새 자료 분류'];
+const stepOf=ph=>({data:0,init:1,assign:2,update:3,done:4,predict:4})[ph];
+const snaps=[];
+const cut=()=>{snaps.length=Math.min(snaps.length,stepOf(S.phase)+1)};
+function drawSteps(){const at=stepOf(S.phase);
+  document.getElementById('steps').innerHTML=STEPS.map((t,i)=>{const has=!!snaps[i]||(i===4&&at>=2&&S.cen.filter(Boolean).length===3);return`<li><button type="button" class="${i===at?'on':has?'ok':''}" data-go="${i}" ${has?'':'disabled'} ${i===at?'aria-current="step"':''}><b>${i+1}</b>${t}</button></li>`}).join('');
+  const H={data:'그래프를 누르면 점이 생기고, 점을 누르면 지워지며, 점을 끌면 옮겨집니다.',init:`그래프를 누르면 선택한 C${S.sel+1}(점선 테두리)이 그 자리로 옮겨집니다. 중심점을 끌어서 옮길 수도 있어요.`,assign:'테두리가 있는 점이 지금 계산할 점입니다. 점선은 각 중심점까지의 거리입니다.',update:'오른쪽 계산을 확인하고 중심점을 이동하세요. 점선 자국은 중심점이 지나온 길입니다.',done:'옅은 색 영역은 각 중심점이 가장 가까운 구역(결정 경계)입니다.',predict:'그래프를 누르거나 좌표를 입력하면 새 자료(◆)를 분류합니다.'};
+  document.getElementById('hint').textContent=H[S.phase];}
+
+const eqs=(p,lab)=>{const ds=dists(p),k=argmin(ds);return S.cen.map((c,j)=>`<div class="eq ${j===k?'win':''}" style="--k:${COL[j]}"><b>d(${lab}, C${j+1})</b> = √((${f1(p.x)} − ${f(c.x)})² + (${f1(p.y)} − ${f(c.y)})²) = √(${f((p.x-c.x)**2)} + ${f((p.y-c.y)**2)}) = <strong>${f(ds[j])}</strong></div>`).join('')};
+const cenList=()=>`<div class="cl3">${[0,1,2].map(k=>`<div style="--k:${COL[k]}"><b>C${k+1}</b>${S.cen[k]?`(${f(S.cen[k].x)}, ${f(S.cen[k].y)})`:'아직 없음'}</div>`).join('')}</div>`;
+const meanCard=(u,k)=>{if(!u.m.length)return`<div class="ck" style="--k:${COL[k]}"><h3>C${k+1} · 할당된 점 없음</h3><div>평균을 낼 점이 없어 중심점을 그대로 둡니다.</div></div>`;
+  const n=u.m.length,sx=u.m.reduce((s,o)=>s+o.p.x,0),sy=u.m.reduce((s,o)=>s+o.p.y,0),nm=o=>o.p.added?'N'+o.p.added:'P'+(o.i+1);
+  const dx=u.nw.x-u.old.x,dy=u.nw.y-u.old.y,c=`C${k+1}`;
+  return`<div class="ck" style="--k:${COL[k]}"><h3>${c} · 점 ${n}개 (${u.m.map(nm).join(', ')})</h3>
+  <table class="mt"><thead><tr><th>${c}에 속한 점</th><th>x</th><th>y</th></tr></thead><tbody>
+  ${u.m.map(o=>`<tr><td>${nm(o)}</td><td>${f1(o.p.x)}</td><td>${f1(o.p.y)}</td></tr>`).join('')}
+  <tr class="sum"><td>합계</td><td>${f1(sx)}</td><td>${f1(sy)}</td></tr>
+  <tr class="avg"><td>평균 = 합계 ÷ ${n}</td><td>${f(u.nw.x)}</td><td>${f(u.nw.y)}</td></tr></tbody></table>
+  <div class="how"><b>계산식 풀이</b>
+  <p>새 중심점의 x는 ${c}에 속한 점들의 <b>x좌표만</b> 모두 더한 뒤 점의 개수 ${n}으로 나눈 값입니다. y도 <b>y좌표만</b> 따로 모아 같은 방법으로 구합니다.</p>
+  <div class="eq" style="--k:${COL[k]}">새 x = (x₁ + x₂ + … + xₙ) ÷ n &nbsp;<span class="sub">(n = ${n})</span><br>= (${u.m.map(o=>f1(o.p.x)).join(' + ')}) ÷ ${n}<br>= ${f1(sx)} ÷ ${n} = <strong>${f(u.nw.x)}</strong></div>
+  <div class="eq" style="--k:${COL[k]}">새 y = (y₁ + y₂ + … + yₙ) ÷ n &nbsp;<span class="sub">(n = ${n})</span><br>= (${u.m.map(o=>f1(o.p.y)).join(' + ')}) ÷ ${n}<br>= ${f1(sy)} ÷ ${n} = <strong>${f(u.nw.y)}</strong></div>
+  <p>그래서 ${c}은 (${f(u.old.x)}, ${f(u.old.y)})에서 <b>(${f(u.nw.x)}, ${f(u.nw.y)})</b>로 옮겨집니다.<br>
+  <span class="sub">이동 거리 = √((${f(u.nw.x)} − ${f(u.old.x)})² + (${f(u.nw.y)} − ${f(u.old.y)})²) = √(${f(dx**2)} + ${f(dy**2)}) = ${f(dist(u.old,u.nw))}</span></p></div></div>`};
+
+const editBtn=`<details><summary>중심점을 내가 골라 바꾸기</summary><p class="sub">지금 중심점 위치를 그대로 가져가 2단계로 돌아갑니다. 원하는 중심점을 골라 옮긴 뒤 그 위치에서 다시 반복을 시작하세요. 할당과 반복 기록은 초기화됩니다.</p><div class="row">${[0,1,2].map(k=>`<button class="btn kc" style="--k:${COL[k]}" data-a="editCen" data-k="${k}">C${k+1} 바꾸기</button>`).join('')}</div></details>`;
+function drawPanel(){
+  let h='';const n=S.pts.length;
+  if(S.phase==='data'){
+    h=`<h2>1. 데이터 준비</h2><p>군집화할 점을 준비합니다. 예시는 학생 12명의 수학·영어 점수(10점 만점)를 꾸며 만든 자료입니다. 정답(레이블)이 없는 데이터라는 점이 비지도학습의 핵심이에요.</p>
+    <p class="sub">지금 점 ${n}개 · K = 3이므로 최소 3개가 필요합니다.</p>
+    ${n?`<div class="chips">${S.pts.map((p,i)=>`<span class="chip" style="--k:#a9afb8">P${i+1} (${f1(p.x)}, ${f1(p.y)})<button data-a="delPt" data-k="${i}" aria-label="P${i+1} 지우기">×</button></span>`).join('')}</div>`:''}
+    <div class="row"><button class="btn" data-a="sample">예시 데이터</button><button class="btn" data-a="rand">무작위 데이터</button><button class="btn" data-a="clear">모두 지우기</button></div>
+    <div class="row"><button class="btn pri" data-a="toInit" ${n<3?'disabled':''}>다음: 초기 중심점 정하기</button></div>`;
+  }else if(S.phase==='init'){
+    const full=[0,1,2].every(k=>S.cen[k]);
+    h=`<h2>2. 초기 중심점 3개 정하기</h2><p>K-평균은 중심점 K개를 먼저 정하고 시작합니다. 바꿀 중심점을 고른 뒤 그래프를 누르거나, 좌표를 직접 입력하거나, 그래프에서 끌어 옮기세요. 초기 위치에 따라 결과가 달라질 수 있습니다.</p>
+    <form id="cf"><div class="cedit">${[0,1,2].map(k=>`<div class="${k===S.sel?'sel':''}" style="--k:${COL[k]}"><button type="button" data-a="sel" data-k="${k}" aria-pressed="${k===S.sel}">C${k+1} ${k===S.sel?'· 선택됨':'선택'}</button>
+      <label>x<input id="cx${k}" type="number" min="0" max="10" step="0.01" inputmode="decimal" value="${S.cen[k]?f(S.cen[k].x):''}"></label>
+      <label>y<input id="cy${k}" type="number" min="0" max="10" step="0.01" inputmode="decimal" value="${S.cen[k]?f(S.cen[k].y):''}"></label></div>`).join('')}</div>
+      <button class="btn" type="submit">입력한 좌표 적용</button></form>
+    ${S.msg?`<p class="bad">${S.msg}</p>`:''}
+    <div class="row"><button class="btn" data-a="randInit">데이터에서 무작위로 3개</button><button class="btn" data-a="clearCen" ${S.cen.some(Boolean)?'':'disabled'}>모두 지우기</button><button class="btn" data-a="toData">데이터 고치기</button></div>
+    <div class="row"><button class="btn pri" data-a="start" ${full?'':'disabled'}>다음: 거리 계산 시작</button></div>`;
+  }else if(S.phase==='assign'){
+    const p=S.pts[S.ai],lab='P'+(S.ai+1),ds=dists(p),k=argmin(ds);
+    h=`<h2>3. 거리 계산과 할당 · 반복 ${S.iter}</h2>
+    <div class="sub">점 ${S.ai+1} / ${n}${S.score[1]?` · 추측 ${S.score[0]}/${S.score[1]} 맞힘`:''}</div><div class="prog"><i style="width:${S.ai/n*100}%"></i></div>`;
+    if(!S.reveal){
+      h+=`<p><b>${lab} (${f1(p.x)}, ${f1(p.y)})</b>는 어느 중심점에 가장 가까울까요? 그래프의 점선을 보고 먼저 골라 보세요.</p>
+      <div class="row">${[0,1,2].map(j=>`<button class="btn kc" style="--k:${COL[j]}" data-a="guess" data-k="${j}">C${j+1}</button>`).join('')}</div>
+      <div class="row"><button class="btn" data-a="reveal">바로 계산 보기</button><button class="btn" data-a="auto">나머지 모두 자동 할당</button></div>`;
+    }else{
+      h+=`<p><b>${lab} (${f1(p.x)}, ${f1(p.y)})</b>에서 세 중심점까지의 유클리드 거리</p>${eqs(p,lab)}
+      <div class="res" style="--k:${COL[k]}">→ 가장 가까운 <span>C${k+1}</span>에 할당${S.guess!==null?(S.guess===k?' <span class="good">· 맞혔어요!</span>':` <span class="bad">· C${S.guess+1}를 골랐어요</span>`):''}${S.iter>1&&p.c!==k&&p.c>=0?` <span class="sub">(C${p.c+1}에서 바뀜)</span>`:''}</div>
+      <div class="row"><button class="btn pri" data-a="next">${S.ai===n-1?'할당하고 이번 반복 마무리':'할당하고 다음 점'}</button><button class="btn" data-a="auto">나머지 모두 자동 할당</button></div>`;
+    }
+    h+=`<p class="note">현재 중심점</p>${cenList()}${editBtn}`;
+  }else if(S.phase==='update'){
+    const hst=S.hist[S.hist.length-1];
+    h=`<h2>4. 중심점 갱신 · 반복 ${S.iter}</h2><p>${S.iter===1?'모든 점이 처음으로 군집에 할당되었습니다.':`이번 반복에서 군집이 바뀐 점은 <b>${hst.changes}개</b>입니다.`} 이제 각 군집에 속한 점들의 평균 위치로 중심점을 옮깁니다. 현재 SSE ${f(hst.sse)}</p>
+    <div class="why"><b>평균으로 옮기는 이유</b><br>군집 안 점들의 평균 위치는 그 점들과의 거리 제곱 합이 가장 작아지는 지점입니다. 그래서 중심점을 평균으로 옮기면 SSE가 줄어들거나 그대로 유지되고, 이 과정을 반복하면 군집이 점점 안정됩니다.</div>
+    ${S.upd.map(meanCard).join('')}
+    <div class="row"><button class="btn pri" data-a="move">중심점 이동하고 다시 할당</button></div>${editBtn}`;
+  }else if(S.phase==='done'){
+    const hst=S.hist[S.hist.length-1];
+    h=`<h2>수렴했습니다</h2><p>반복 ${S.iter}에서 모든 점의 거리를 다시 계산했지만 군집이 바뀐 점이 <b>하나도 없습니다</b>. 군집이 그대로이니 평균, 즉 중심점도 더 이상 움직이지 않습니다. 이 상태가 K-평균의 최종 결과입니다.</p>
+    ${cenList()}<p class="sub">최종 SSE ${f(hst.sse)} · 거리 계산 반복 ${S.iter}회 · 중심점 이동 ${S.iter-1}회</p>
+    <div class="row"><button class="btn pri" data-a="toPredict">다음: 새 자료 분류하기</button><button class="btn" data-a="reinit">같은 데이터, 다른 초기 중심점</button></div>${editBtn}
+    <p class="note">초기 중심점을 바꿔 다시 해 보면 반복 횟수나 최종 군집이 달라질 수 있습니다. 실무에서는 여러 번 시작해 SSE가 가장 작은 결과를 고릅니다.</p>`;
+  }else if(S.phase==='predict'){
+    const L=S.last;
+    h=`<h2>5. 새 자료 분류하기</h2><p>학습한 중심점 3개와의 유클리드 거리를 계산해 가장 가까운 군집으로 분류합니다. 좌표를 입력하거나 그래프를 누르세요.</p>
+    <form class="in" id="pf"><label>x 수학<input id="nx" type="number" min="0" max="10" step="0.1" inputmode="decimal" value="${L?f1(L.x):'4.0'}"></label><label>y 영어<input id="ny" type="number" min="0" max="10" step="0.1" inputmode="decimal" value="${L?f1(L.y):'4.5'}"></label><button class="btn pri" type="submit">분류하기</button></form>
+    ${S.msg?`<p class="bad">${S.msg}</p>`:''}`;
+    if(!S.conv)h+=`<p class="warn">아직 군집화가 수렴하기 전입니다. 지금 위치의 중심점으로 분류하므로, 수렴한 뒤에는 결과가 달라질 수 있어요.</p>`;
+    if(!L)h+=`<p class="empty">새 자료를 입력하면 여기에 어느 군집으로 분류되는지 나타납니다.</p>`;
+    if(L){const lab='N'+S.newPts.length,ds=dists(L),mx=Math.max(...ds);
+      h+=`<div class="verdict" style="--k:${COL[L.k]}"><small>분류 결과</small><div>${lab} (${f1(L.x)}, ${f1(L.y)}) → <b>C${L.k+1} 군집</b></div><small>세 중심점 중 C${L.k+1}까지의 거리 ${f(ds[L.k])}가 가장 짧기 때문입니다.</small></div>`;
+      if(!L.added)h+=`<div class="dbars">${ds.map((d,j)=>`<div class="${j===L.k?'win':''}" style="--k:${COL[j]}"><span>C${j+1}까지</span><i><em style="width:${d/mx*100}%"></em></i><b>${f(d)}</b></div>`).join('')}</div>
+      <p class="sub">왜 C${L.k+1}일까요? 거리 계산 과정</p>${eqs(L,lab)}`;
+      if(!L.added)h+=`<div class="row"><button class="btn" data-a="addNew">이 자료를 C${L.k+1}에 넣고 중심점 갱신</button></div>`;
+      else h+=`${meanCard(L.upd,L.k)}<p class="sub">새 자료가 들어와 C${L.k+1}이 움직였으니, 다른 점의 가장 가까운 중심점이 바뀌었을 수도 있습니다. 엄밀하게는 할당을 다시 반복해야 해요.</p><div class="row"><button class="btn" data-a="again">3단계로 돌아가 다시 반복</button></div>`;
+    }
+    if(S.newPts.length)h+=`<p class="note">분류한 새 자료</p><div class="chips">${S.newPts.map((q,j)=>`<span class="chip" style="--k:${COL[q.k]}">N${j+1} (${f1(q.x)}, ${f1(q.y)}) → C${q.k+1}</span>`).join('')}</div>`;
+    h+=`${cenList()}<div class="row"><button class="btn" data-a="reinit">같은 데이터, 다른 초기 중심점</button><button class="btn" data-a="restart">처음부터 다시</button></div>${editBtn}`;
+  }
+  panel.innerHTML=h;
+}
+
+function drawTable(){
+  const el=document.getElementById('tbl');
+  if(!S.pts.length){el.innerHTML='<p id="empty">아직 점이 없습니다.</p>';return}
+  const cur=S.phase==='assign'?S.ai:-1;
+  el.innerHTML=`<table><thead><tr><th>점</th><th>x</th><th>y</th><th>d(C1)</th><th>d(C2)</th><th>d(C3)</th><th>군집</th></tr></thead><tbody>${S.pts.map((p,i)=>`<tr class="${i===cur?'cur':''}"><td>${p.added?'N'+p.added:'P'+(i+1)}</td><td>${f1(p.x)}</td><td>${f1(p.y)}</td>${[0,1,2].map(j=>p.d?`<td class="${j===p.c?'m':''}" style="--k:${COL[j]}">${f(p.d[j])}</td>`:'<td>–</td>').join('')}<td style="color:${p.c>=0?COL[p.c]:'inherit'};font-weight:700">${p.c>=0?'C'+(p.c+1):'–'}</td></tr>`).join('')}</tbody></table>`;
+}
+function drawLog(){
+  const el=document.getElementById('log');
+  if(!S.hist.length){el.innerHTML='<p id="empty">거리 계산을 한 번 마치면 반복마다 SSE와 바뀐 점 수가 여기에 쌓입니다.</p>';return}
+  const mx=Math.max(...S.hist.map(h=>h.sse));
+  el.innerHTML=S.hist.map(h=>`<div class="hrow"><b>반복 ${h.iter}</b><div class="bar"><i style="width:${h.sse/mx*100}%"></i></div><span>${f(h.sse)}</span><small>SSE · 바뀐 점 ${h.changes}개${h.iter===1?' (첫 할당)':''}${h.changes===0&&h.iter>1?' → 수렴':''}</small></div>`).join('');
+}
+function render(){if(!S.busy)snaps[stepOf(S.phase)]=structuredClone({...S,drag:null});drawSteps();drawPlot();drawPanel();drawTable();drawLog()}
+
+function classify(x,y){
+  if(!(x>=0&&x<=10&&y>=0&&y<=10)){S.msg='0에서 10 사이의 값을 입력하세요.';render();return}
+  S.msg='';const L={x:r1(x),y:r1(y)};L.k=argmin(dists(L));L.added=false;S.last=L;S.newPts.push({x:L.x,y:L.y,k:L.k});render();
+}
+const EDIT=['sample','rand','clear','delPt','randInit','clearCen','editCen','reinit','restart','again'];
+function act(a,k){
+  S.msg='';S.msgOk=false;
+  switch(a){
+    case'delPt':S.pts.splice(+k,1);break;
+    case'sel':S.sel=+k;break;
+    case'editCen':{const c=S.cen.map(o=>({x:Math.round(o.x*100)/100,y:Math.round(o.y*100)/100}));resetCluster();S.cen=c;S.sel=+k;S.phase='init';break}
+    case'sample':load(SAMPLE);resetCluster();break;
+    case'rand':randData();resetCluster();break;
+    case'clear':S.pts=[];resetCluster();break;
+    case'toInit':{const c=S.cen;resetCluster();S.cen=c;S.phase='init';break}
+    case'toData':resetCluster();S.phase='data';break;
+    case'randInit':{const idx=[...S.pts.keys()].sort(()=>Math.random()-.5).slice(0,3);S.cen=idx.map(i=>({x:S.pts[i].x,y:S.pts[i].y}));break}
+    case'clearCen':S.cen=[];S.sel=0;break;
+    case'start':startAssign();break;
+    case'guess':{S.guess=+k;S.score[1]++;if(+k===argmin(dists(S.pts[S.ai])))S.score[0]++;S.reveal=true;break}
+    case'reveal':S.reveal=true;break;
+    case'next':assignCur();break;
+    case'auto':while(S.phase==='assign')assignCur();break;
+    case'move':animate(S.upd.map(u=>u.nw),()=>{S.upd.forEach((u,j)=>S.trail[j].push({...u.nw}));startAssign();render()});return;
+    case'toPredict':S.phase='predict';break;
+    case'reinit':resetCluster();S.phase='init';break;
+    case'restart':load(SAMPLE);resetCluster();S.phase='data';break;
+    case'addNew':{const L=S.last,j=L.k,old={...S.cen[j]};
+      const num=S.newPts.length;S.newPts[num-1].joined=true;
+      S.pts.push({x:L.x,y:L.y,c:j,d:dists(L),added:num});
+      const m=S.pts.map((p,i)=>({p,i})).filter(o=>o.p.c===j);
+      const nw={x:m.reduce((s,o)=>s+o.p.x,0)/m.length,y:m.reduce((s,o)=>s+o.p.y,0)/m.length};
+      L.added=true;L.upd={m,old,nw};
+      const tg=S.cen.map((c,i)=>i===j?nw:{...c});
+      animate(tg,()=>{S.trail[j].push({...nw});render()});render();return}
+    case'again':S.last=null;startAssign();break;
+  }
+  if(EDIT.includes(a))cut();
+  render();
+}
+panel.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||S.busy||b.disabled)return;act(b.dataset.a,b.dataset.k)});
+const val=id=>{const v=document.getElementById(id).value.trim();return v===''?NaN:Number(v)};
+const inR=v=>v>=0&&v<=10;
+panel.addEventListener('submit',e=>{e.preventDefault();if(S.busy)return;const id=e.target.id;
+  if(id==='pf')classify(val('nx'),val('ny'));
+  else if(id==='cf'){S.msg='';const c=[];
+    for(let k=0;k<3;k++){const x=val('cx'+k),y=val('cy'+k);
+      if(isNaN(x)&&isNaN(y)){c[k]=null;continue}
+      if(!(inR(x)&&inR(y))){S.msg=`C${k+1}의 좌표는 0에서 10 사이여야 합니다.`;break}
+      c[k]={x:Math.round(x*100)/100,y:Math.round(y*100)/100}}
+    if(!S.msg){S.cen=c;cut()}render()}
+});
+const toXY=e=>{const pt=plot.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(plot.getScreenCTM().inverse());
+  return{x:Math.min(10,Math.max(0,(q.x-P)/U)),y:Math.min(10,Math.max(0,(W-P-q.y)/U)),out:q.x<P-8||q.x>W-P+8||q.y<P-8||q.y>W-P+8}};
+plot.addEventListener('pointerdown',e=>{
+  if(S.busy)return;const q=toXY(e);S.drag=null;
+  if(S.phase==='init'){const k=S.cen.findIndex(c=>c&&Math.hypot(c.x-q.x,c.y-q.y)<.45);if(k>=0)S.drag={t:'c',k,moved:false}}
+  else if(S.phase==='data'){const i=S.pts.findIndex(p=>Math.hypot(p.x-q.x,p.y-q.y)<.3);if(i>=0)S.drag={t:'p',k:i,moved:false}}
+  if(S.drag){S.drag.s=q;plot.setPointerCapture(e.pointerId);e.preventDefault()}
+});
+plot.addEventListener('pointermove',e=>{
+  const d=S.drag;if(!d)return;const q=toXY(e);
+  if(!d.moved){if(!d.s){d.s=q;return}if(Math.hypot(q.x-d.s.x,q.y-d.s.y)<.15)return;d.moved=true}
+  if(d.t==='c'){S.cen[d.k]={x:Math.round(q.x*100)/100,y:Math.round(q.y*100)/100};S.sel=d.k}
+  else{S.pts[d.k].x=r1(q.x);S.pts[d.k].y=r1(q.y)}
+  drawPlot();
+});
+plot.addEventListener('pointerup',e=>{
+  if(S.busy)return;const d=S.drag;S.drag=null;
+  if(d){if(d.moved){cut();render();return}
+    if(d.t==='c'){S.sel=d.k;render();return}
+    if(d.t==='p'){S.pts.splice(d.k,1);cut();render();return}}
+  const q=toXY(e);if(q.out)return;const x=r1(q.x),y=r1(q.y);
+  if(S.phase==='data'){S.pts.push({x,y,c:-1,d:null});cut();render()}
+  else if(S.phase==='init'){S.cen[S.sel]={x,y};cut();const nx=[0,1,2].find(k=>!S.cen[k]);if(nx!==undefined)S.sel=nx;render()}
+  else if(S.phase==='predict')classify(x,y);
+});
+plot.addEventListener('pointercancel',()=>{S.drag=null;render()});
+document.getElementById('steps').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||S.busy)return;const i=+b.dataset.go;
+  if(i===stepOf(S.phase))return;
+  if(snaps[i])Object.assign(S,structuredClone(snaps[i]));
+  else if(i===4&&S.cen.filter(Boolean).length===3){S.phase='predict';S.last=null}
+  else return;S.msg='';S.drag=null;render();
+  document.getElementById('panel').scrollIntoView({block:'nearest'})});
+load(SAMPLE);render();
+}
+</script>
+<script>
+{
+const PAL=['#e4572e','#1f8a9c','#d99a1e','#6a4c93','#2f9e57','#d6457d','#3d5a80','#9c6b3c','#4fa3e0','#7a8a1e'];
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const A={n:0,xs:null,ys:null,lab:null,k:4,init:'rand',cen:[],trail:[],iter:0,changes:0,sse:0,hist:[],sizes:[],done:false,running:false,busy:false,tok:0,stage:'ready',elbow:null,knee:-1,inited:false,empty:0};
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const delay=()=>Math.round(1500*Math.pow(.03,+$('sp').value/100));
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=v=>v>=1000?Math.round(v).toLocaleString('ko-KR'):v.toFixed(1);
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+
+function genData(){
+  const N=+$('dn').value,G=+$('dg').value,sd=+$('ds').value/10,shape=$('dshape').value;
+  const xs=new Float32Array(N),ys=new Float32Array(N);
+  if(shape==='uni'){for(let i=0;i<N;i++){xs[i]=.2+Math.random()*9.6;ys[i]=.2+Math.random()*9.6}}
+  else{
+    const gs=[];for(let g=0;g<G;g++){let c,t=0;do{c={x:1.5+Math.random()*7,y:1.5+Math.random()*7};t++}while(t<60&&gs.some(o=>Math.hypot(o.x-c.x,o.y-c.y)<2.9));
+      c.w=.5+Math.random();c.sx=sd*(.6+Math.random()*.7);c.sy=sd*(.6+Math.random()*.7);gs.push(c)}
+    const tw=gs.reduce((s,g)=>s+g.w,0);
+    for(let i=0;i<N;i++){let r=Math.random()*tw,g=0;while(r>gs[g].w&&g<G-1){r-=gs[g].w;g++}
+      const o=gs[g];let x,y,t=0;do{x=o.x+gauss()*o.sx;y=o.y+gauss()*o.sy;t++}while(t<20&&(x<.1||x>9.9||y<.1||y>9.9));
+      xs[i]=Math.min(9.9,Math.max(.1,x));ys[i]=Math.min(9.9,Math.max(.1,y))}
+  }
+  A.n=N;A.xs=xs;A.ys=ys;A.lab=new Int16Array(N);A.elbow=null;A.knee=-1;
+}
+function pickInit(k,how){
+  const {n,xs,ys}=A,c=[];
+  if(how==='rand'){const used=new Set();while(c.length<k){const i=Math.floor(Math.random()*n);if(used.has(i))continue;used.add(i);c.push({x:xs[i],y:ys[i]})}return c}
+  const d2=new Float64Array(n).fill(Infinity);let i=Math.floor(Math.random()*n);c.push({x:xs[i],y:ys[i]});
+  while(c.length<k){const l=c[c.length-1];let tot=0;
+    for(let j=0;j<n;j++){const dx=xs[j]-l.x,dy=ys[j]-l.y,d=dx*dx+dy*dy;if(d<d2[j])d2[j]=d;tot+=d2[j]}
+    let r=Math.random()*tot,j=0;for(;j<n-1;j++){r-=d2[j];if(r<=0)break}c.push({x:xs[j],y:ys[j]})}
+  return c;
+}
+function assignAll(cen,lab){
+  const {n,xs,ys}=A,k=cen.length,cx=cen.map(c=>c.x),cy=cen.map(c=>c.y),sz=new Array(k).fill(0);let ch=0,sse=0;
+  for(let i=0;i<n;i++){let b=0,bd=Infinity;const x=xs[i],y=ys[i];
+    for(let j=0;j<k;j++){const dx=x-cx[j],dy=y-cy[j],d=dx*dx+dy*dy;if(d<bd){bd=d;b=j}}
+    if(lab[i]!==b)ch++;lab[i]=b;sse+=bd;sz[b]++}
+  return{ch,sse,sz};
+}
+function means(cen,lab){
+  const k=cen.length,sx=new Float64Array(k),sy=new Float64Array(k),c=new Float64Array(k);
+  for(let i=0;i<A.n;i++){const j=lab[i];sx[j]+=A.xs[i];sy[j]+=A.ys[i];c[j]++}
+  let empty=0;const out=cen.map((o,j)=>{if(!c[j]){empty++;return{...o}}return{x:sx[j]/c[j],y:sy[j]/c[j]}});
+  return{out,empty};
+}
+function reset(){
+  A.tok++;A.running=false;A.busy=false;A.iter=0;A.changes=0;A.sse=0;A.hist=[];A.done=false;A.stage='ready';A.empty=0;
+  A.lab.fill(-1);A.cen=pickInit(A.k,A.init);A.trail=A.cen.map(c=>[{...c}]);A.sizes=[];
+  draw();ui();sseChart();drawElbow();
+}
+async function stepOnce(){
+  if(A.done||A.busy)return;const tok=A.tok;A.busy=true;
+  const r=assignAll(A.cen,A.lab);A.iter++;A.changes=r.ch;A.sse=r.sse;A.sizes=r.sz;A.hist.push(r.sse);A.stage='assign';
+  draw();ui();sseChart();
+  if(A.iter>1&&r.ch===0){A.done=true;A.stage='done';A.busy=false;A.running=false;ui();return}
+  await sleep(Math.max(40,delay()*.5));if(tok!==A.tok)return;
+  const m=means(A.cen,A.lab);A.empty=m.empty;A.stage='move';ui();
+  await moveTo(m.out,tok);if(tok!==A.tok)return;
+  A.cen.forEach((c,j)=>A.trail[j].push({...c}));A.busy=false;A.stage='moved';draw();ui();
+}
+function moveTo(tg,tok){
+  return new Promise(res=>{
+    const from=A.cen.map(c=>({...c})),dur=reduce()?0:Math.min(650,Math.max(60,delay()*.8)),t0=performance.now();
+    const f=now=>{if(tok!==A.tok)return res();const t=dur?Math.min(1,(now-t0)/dur):1,e=t<.5?2*t*t:1-((-2*t+2)**2)/2;
+      A.cen=from.map((a,j)=>({x:a.x+(tg[j].x-a.x)*e,y:a.y+(tg[j].y-a.y)*e}));draw();
+      if(t<1)requestAnimationFrame(f);else{A.cen=tg.map(c=>({...c}));res()}};
+    requestAnimationFrame(f);
+  });
+}
+async function play(){
+  if(A.running||A.done)return;A.running=true;ui();const tok=A.tok;
+  while(A.running&&!A.done&&tok===A.tok){await stepOnce();if(tok!==A.tok||A.done)break;if(A.iter>=300){A.running=false;break}await sleep(delay())}
+  if(tok===A.tok){A.running=false;ui()}
+}
+
+function draw(){
+  const w=cv.clientWidth;if(!w||!A.xs)return;const dpr=window.devicePixelRatio||1,px=Math.round(w*dpr);
+  if(cv.width!==px){cv.width=px;cv.height=px}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,w);
+  const pad=Math.max(26,w*.06),s=(w-2*pad)/10,X=x=>pad+x*s,Y=y=>w-pad-y*s;
+  const lineC=css('--line'),mutC=css('--mut'),inkC=css('--ink'),cardC=css('--card');
+  ctx.strokeStyle=lineC;ctx.lineWidth=1;ctx.beginPath();
+  for(let i=0;i<=10;i++){ctx.moveTo(X(i),Y(0));ctx.lineTo(X(i),Y(10));ctx.moveTo(X(0),Y(i));ctx.lineTo(X(10),Y(i))}ctx.stroke();
+  ctx.fillStyle=mutC;ctx.font='12px "Noto Sans KR",sans-serif';ctx.textAlign='center';
+  for(let i=0;i<=10;i+=2){ctx.fillText(i,X(i),Y(0)+16)}ctx.textAlign='right';for(let i=0;i<=10;i+=2)ctx.fillText(i,X(0)-6,Y(i)+4);
+  const r=A.n>12000?1.6:w>480?2.2:1.8,{xs,ys,lab,n}=A,k=A.cen.length;
+  ctx.globalAlpha=A.n>12000?.55:.7;
+  for(let g=-1;g<k;g++){ctx.fillStyle=g<0?'#a9afb8':PAL[g];
+    for(let i=0;i<n;i++)if(lab[i]===g)ctx.fillRect(X(xs[i])-r/2,Y(ys[i])-r/2,r,r)}
+  ctx.globalAlpha=1;
+  A.trail.forEach((tr,j)=>{if(tr.length<2)return;ctx.strokeStyle=PAL[j];ctx.lineWidth=2.5;ctx.setLineDash([5,4]);ctx.beginPath();
+    tr.forEach((p,i)=>i?ctx.lineTo(X(p.x),Y(p.y)):ctx.moveTo(X(p.x),Y(p.y)));ctx.lineTo(X(A.cen[j].x),Y(A.cen[j].y));ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=cardC;ctx.beginPath();ctx.arc(X(tr[0].x),Y(tr[0].y),4.5,0,7);ctx.fill();ctx.stroke()});
+  ctx.font='700 14px "IBM Plex Sans KR",sans-serif';ctx.textAlign='left';
+  A.cen.forEach((c,j)=>{const x=X(c.x),y=Y(c.y);
+    ctx.beginPath();ctx.arc(x,y,10,0,7);ctx.fillStyle=PAL[j];ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=inkC;ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(x-5,y);ctx.lineTo(x+5,y);ctx.moveTo(x,y-5);ctx.lineTo(x,y+5);ctx.stroke();
+    ctx.lineWidth=4;ctx.strokeStyle=cardC;ctx.strokeText('C'+(j+1),x+13,y+5);ctx.fillStyle=PAL[j];ctx.fillText('C'+(j+1),x+13,y+5)});
+}
+function ui(){
+  const pct=A.iter?(A.changes/A.n*100):0;
+  $('big').innerHTML=`<div><small>반복</small><b>${A.iter}</b></div><div><small>군집이 바뀐 점</small><b>${A.iter?A.changes.toLocaleString('ko-KR'):'–'}</b><small>${A.iter?pct.toFixed(pct<1?2:1)+'%':'전체 '+A.n.toLocaleString('ko-KR')+'개'}</small></div><div><small>SSE</small><b>${A.iter?fmt(A.sse):'–'}</b></div>`;
+  const st=$('status');st.className='status'+(A.done?' ok':'');
+  const N=A.n.toLocaleString('ko-KR');
+  st.textContent=A.stage==='ready'?`K = ${A.k}. 초기 중심점 ${A.k}개를 ${A.init==='rand'?'데이터에서 무작위로':'K-means++ 방식으로 서로 멀리'} 골랐습니다. 자동 실행이나 한 번 반복을 누르세요.`
+   :A.stage==='assign'?`반복 ${A.iter}: 점 ${N}개마다 중심점 ${A.k}개까지 거리를 계산해(${(A.n*A.k).toLocaleString('ko-KR')}번) 가장 가까운 군집에 할당했습니다.`
+   :A.stage==='move'?`반복 ${A.iter}: 각 군집의 평균 위치로 중심점을 옮기는 중입니다.${A.empty?` 점이 하나도 없는 군집 ${A.empty}개는 제자리에 둡니다.`:''}`
+   :A.stage==='moved'?`반복 ${A.iter}: 중심점을 각 군집의 평균 위치로 옮겼습니다. 이제 바뀐 중심점으로 다시 거리를 계산할 차례입니다.${A.empty?` 점이 하나도 없는 군집 ${A.empty}개는 제자리에 두었습니다.`:''}`
+   :`반복 ${A.iter}에서 군집이 바뀐 점이 0개입니다. 중심점이 더 움직이지 않으므로 군집화가 완성되었습니다.`;
+  $('stage').innerHTML=['assign','move','done'].map((s,i)=>`<span class="${A.stage===s||(s==='move'&&A.stage==='moved')?(s==='done'?'fin':'on'):''}">${['거리 계산·할당','중심점 이동','수렴 확인'][i]}</span>`).join('<span style="background:none;padding:0">→</span>');
+  const pb=$('play');pb.textContent=A.done?'완성됨':A.running?'일시정지':A.iter?'계속 자동 실행':'자동 실행';pb.disabled=A.done;
+  $('one').disabled=A.running||A.done;
+  const mx=Math.max(1,...A.sizes);
+  $('sizes').innerHTML=A.cen.map((c,j)=>{const v=A.sizes[j]||0;return`<div style="--k:${PAL[j]}"><b>C${j+1}</b><i><em style="width:${v/mx*100}%"></em></i><span>${A.sizes.length?v.toLocaleString('ko-KR')+'개':'–'}</span></div>`}).join('');
+}
+function sseChart(){
+  const svg=$('sse'),w=svg.clientWidth,h=200;if(!w)return;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  const H=A.hist;if(!H.length){svg.innerHTML=`<text x="${w/2}" y="${h/2}" text-anchor="middle">실행하면 반복마다 SSE가 여기에 그려집니다.</text>`;return}
+  const L=46,R=16,T=18,B=28,mx=H[0]*1.05,n=Math.max(H.length,5),gx=i=>L+(w-L-R)*i/(n-1),gy=v=>T+(h-T-B)*(1-v/mx);
+  const pts=H.map((v,i)=>`${gx(i)},${gy(v)}`).join(' ');
+  svg.innerHTML=`<line x1="${L}" y1="${gy(0)}" x2="${w-R}" y2="${gy(0)}" stroke="var(--line)"/><line x1="${L}" y1="${T}" x2="${L}" y2="${gy(0)}" stroke="var(--line)"/>
+  <text x="${L-6}" y="${gy(0)+4}" text-anchor="end">0</text><text x="${L-6}" y="${gy(H[0])+4}" text-anchor="end">${fmt(H[0])}</text>
+  <polyline points="${pts}" fill="none" stroke="#e4572e" stroke-width="2.5"/>
+  ${H.map((v,i)=>`<circle cx="${gx(i)}" cy="${gy(v)}" r="3.5" fill="#e4572e"/>`).join('')}
+  <text x="${gx(H.length-1)}" y="${Math.max(14,gy(H[H.length-1])-10)}" text-anchor="${H.length>n*.7?'end':'middle'}" style="fill:var(--ink);font-weight:700">${fmt(H[H.length-1])}</text>
+  <text x="${w-R}" y="${h-8}" text-anchor="end">반복 횟수 → (${H.length}회)</text>`;
+}
+function runElbow(){
+  const res=[],lab=new Int16Array(A.n);
+  for(let k=1;k<=10;k++){let best=Infinity;
+    for(let rep=0;rep<2;rep++){lab.fill(-1);let cen=pickInit(k,'pp'),r;
+      for(let it=0;it<80;it++){r=assignAll(cen,lab);if(it&&!r.ch)break;cen=means(cen,lab).out}
+      best=Math.min(best,r.sse)}
+    res.push(best)}
+  A.elbow=res;
+  A.knee=-1;for(let i=1;i<9;i++){if((res[i]-res[i+1])/res[i]<.2){A.knee=i+1;break}}
+  if(A.knee<0){let bd=-1;res.forEach((v,i)=>{const nx=i/9,ny=(v-res[9])/(res[0]-res[9]),d=(1-nx)-ny;if(d>bd){bd=d;A.knee=i+1}})}
+}
+function drawElbow(){
+  const el=$('elbow');if(!A.elbow){el.innerHTML='';return}
+  const mx=A.elbow[0];
+  el.innerHTML=A.elbow.map((v,i)=>{const k=i+1;return`<button type="button" class="r ${k===A.k?'cur':''} ${k===A.knee?'knee':''}" data-k="${k}"><span>K = ${k}</span><i><em style="width:${v/mx*100}%"></em></i><span>${fmt(v)}${k===A.knee?' <span class="tag">꺾임</span>':''}</span></button>`}).join('')+
+  `<p class="sub">K = ${A.knee}부터는 K를 하나 늘려도 SSE가 20% 미만으로만 줄어듭니다. 이 지점이 꺾임 후보예요.${$('dshape').value==='blob'?` 데이터를 만들 때의 숨은 그룹 수는 ${$('dg').value}개입니다.`:' 고르게 퍼진 데이터는 뚜렷한 꺾임이 없을 수 있어요.'}</p>`;
+}
+function setK(k){A.k=k;$('kr').value=k;$('ko').textContent=k;reset()}
+$('kr').addEventListener('input',e=>setK(+e.target.value));
+document.querySelectorAll('input[name=ini]').forEach(r=>r.addEventListener('change',e=>{A.init=e.target.value;reset()}));
+$('play').addEventListener('click',()=>{if(A.running){A.running=false;ui()}else play()});
+$('one').addEventListener('click',()=>stepOnce());
+$('rst').addEventListener('click',()=>reset());
+$('gen').addEventListener('click',()=>{genData();reset()});
+$('dg').addEventListener('input',e=>$('dgo').textContent=e.target.value);
+$('ds').addEventListener('input',e=>{const v=+e.target.value;$('dso').textContent=v<6?'좁게':v<10?'보통':'넓게'});
+$('eb').addEventListener('click',()=>{const b=$('eb');b.disabled=true;b.textContent='계산 중…';
+  setTimeout(()=>{runElbow();drawElbow();b.disabled=false;b.textContent='K = 1~10 다시 비교하기'},30)});
+$('elbow').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)setK(+b.dataset.k)});
+const ro=new ResizeObserver(()=>{draw();sseChart()});ro.observe(cv);ro.observe($('sse'));
+const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+
+function showTab(t){
+  const auto=t==='auto';
+  $('tabStep').hidden=auto;$('tabAuto').hidden=!auto;
+  $('tb-step').setAttribute('aria-selected',!auto);$('tb-auto').setAttribute('aria-selected',auto);
+  if(auto){if(!A.inited){A.inited=true;genData();reset()}else{draw();sseChart()}}
+  else if(A.running){A.running=false;ui()}
+}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
+  try{history.replaceState(null,'','#'+b.dataset.tab)}catch(_){location.hash=b.dataset.tab}showTab(b.dataset.tab)});
+window.addEventListener('hashchange',()=>showTab(location.hash==='#auto'?'auto':'step'));
+showTab(location.hash==='#auto'?'auto':'step');
+}
+</script>
+</body></html>
