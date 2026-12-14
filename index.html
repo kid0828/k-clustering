@@ -154,13 +154,12 @@ td.m{font-weight:700;color:var(--k)}
 #empty{color:var(--mut)}
 </style>
 <section class="lower"><div class="wrap">
-<div><h2>거리 계산표</h2><div class="scroll"><div id="tbl"></div></div></div>
-<div><h2>반복 기록</h2><div id="log"></div>
-<div class="concept"><h2>알아둘 식</h2>
+<div><h2>반복 기록</h2><div id="log"></div></div>
+<div class="concept" style="margin-top:0"><h2>알아둘 식</h2>
 <div class="eq" style="--k:var(--c2)">유클리드 거리 d = √((x − cx)² + (y − cy)²)</div>
 <div class="eq" style="--k:var(--c3)">새 중심점 = 그 군집에 속한 점들의 x 평균, y 평균</div>
 <div class="eq" style="--k:var(--c1)">SSE = 모든 점에 대해 (자기 중심점까지 거리)²의 합 · 작을수록 군집이 촘촘함</div>
-</div></div>
+</div>
 </div></section>
 </div>
 <div id="tabAuto" role="tabpanel" aria-labelledby="tb-auto" hidden>
@@ -408,19 +407,13 @@ function drawPanel(){
   panel.innerHTML=h;
 }
 
-function drawTable(){
-  const el=document.getElementById('tbl');
-  if(!S.pts.length){el.innerHTML='<p id="empty">아직 점이 없습니다.</p>';return}
-  const cur=S.phase==='assign'?S.ai:-1;
-  el.innerHTML=`<table><thead><tr><th>점</th><th>x</th><th>y</th><th>d(C1)</th><th>d(C2)</th><th>d(C3)</th><th>군집</th></tr></thead><tbody>${S.pts.map((p,i)=>`<tr class="${i===cur?'cur':''}"><td>${p.added?'N'+p.added:'P'+(i+1)}</td><td>${f1(p.x)}</td><td>${f1(p.y)}</td>${[0,1,2].map(j=>p.d?`<td class="${j===p.c?'m':''}" style="--k:${COL[j]}">${f(p.d[j])}</td>`:'<td>–</td>').join('')}<td style="color:${p.c>=0?COL[p.c]:'inherit'};font-weight:700">${p.c>=0?'C'+(p.c+1):'–'}</td></tr>`).join('')}</tbody></table>`;
-}
 function drawLog(){
   const el=document.getElementById('log');
   if(!S.hist.length){el.innerHTML='<p id="empty">거리 계산을 한 번 마치면 반복마다 SSE와 바뀐 점 수가 여기에 쌓입니다.</p>';return}
   const mx=Math.max(...S.hist.map(h=>h.sse));
   el.innerHTML=S.hist.map(h=>`<div class="hrow"><b>반복 ${h.iter}</b><div class="bar"><i style="width:${h.sse/mx*100}%"></i></div><span>${f(h.sse)}</span><small>SSE · 바뀐 점 ${h.changes}개${h.iter===1?' (첫 할당)':''}${h.changes===0&&h.iter>1?' → 수렴':''}</small></div>`).join('');
 }
-function render(){if(!S.busy)snaps[stepOf(S.phase)]=structuredClone({...S,drag:null});drawSteps();drawPlot();drawPanel();drawTable();drawLog()}
+function render(){if(!S.busy)snaps[stepOf(S.phase)]=structuredClone({...S,drag:null});drawSteps();drawPlot();drawPanel();drawLog()}
 
 function classify(x,y){
   if(!(x>=0&&x<=10&&y>=0&&y<=10)){S.msg='0에서 10 사이의 값을 입력하세요.';render();return}
