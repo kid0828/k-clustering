@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>K-평균 군집화 실습</title>
-<meta name="claude:search" content="두 개의 탭으로 구성됩니다. 대용량 자동 실행 탭에서는 1만 개 데이터를 원하는 K로 자동 군집화하는 애니메이션과 엘보우 방법을 볼 수 있습니다. 비지도학습의 K-평균(K-means) 군집화를 한 단계씩 직접 해보는 실습 웹앱입니다. 그래프에 점을 찍고, 초기 중심점 3개를 골라 직접 놓거나 좌표로 정하거나 끌어 옮긴 뒤, 유클리드 거리를 계산해 점을 할당하고 평균으로 중심점을 다시 잡는 과정을 수렴할 때까지 반복합니다. 마지막에는 새 자료를 입력해 가장 가까운 군집으로 분류합니다. 산점도와 계산식, 거리표, 반복 기록이 함께 보이는 학습용 시뮬레이터입니다.">
+<meta name="claude:search" content="세 개의 탭으로 구성되며, 최적의 K 찾기 탭에서는 엘보우와 실루엣 점수로 군집 수를 정해 봅니다. 대용량 자동 실행 탭에서는 1만 개 데이터를 원하는 K로 자동 군집화하는 애니메이션과 엘보우 방법을 볼 수 있습니다. 비지도학습의 K-평균(K-means) 군집화를 한 단계씩 직접 해보는 실습 웹앱입니다. 그래프에 점을 찍고, 초기 중심점 3개를 골라 직접 놓거나 좌표로 정하거나 끌어 옮긴 뒤, 유클리드 거리를 계산해 점을 할당하고 평균으로 중심점을 다시 잡는 과정을 수렴할 때까지 반복합니다. 마지막에는 새 자료를 입력해 가장 가까운 군집으로 분류합니다. 산점도와 계산식, 거리표, 반복 기록이 함께 보이는 학습용 시뮬레이터입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -29,8 +29,8 @@ header .k i{width:12px;height:12px;border-radius:50%;display:inline-block}
 </style>
 <header><div class="wrap">
 <h1>K-평균 군집화, 직접 해보기</h1>
-<p>K = 3<span class="k"><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i></span> · 초기 중심점을 놓고, 유클리드 거리로 점을 나누고, 평균으로 중심점을 옮기는 일을 군집이 더 바뀌지 않을 때까지 반복합니다. 단계별 실습으로 계산을 하나씩 따라가고, 대용량 자동 실행에서 1만 개 데이터를 원하는 K로 군집화해 보세요.</p>
-<div class="tabs" role="tablist"><button role="tab" id="tb-step" aria-controls="tabStep" aria-selected="true" data-tab="step">단계별 실습 (K = 3)</button><button role="tab" id="tb-auto" aria-controls="tabAuto" aria-selected="false" data-tab="auto">대용량 자동 실행 (K = n)</button></div>
+<p>K = 3<span class="k"><i style="background:var(--c1)"></i><i style="background:var(--c2)"></i><i style="background:var(--c3)"></i></span> · 초기 중심점을 놓고, 유클리드 거리로 점을 나누고, 평균으로 중심점을 옮기는 일을 군집이 더 바뀌지 않을 때까지 반복합니다. 단계별 실습으로 계산을 하나씩 따라가고, 대용량 자동 실행에서 1만 개 데이터를 원하는 K로 군집화하고, 최적의 K 찾기에서 몇 개로 나누는 게 가장 좋은지 직접 판단해 보세요.</p>
+<div class="tabs" role="tablist"><button role="tab" id="tb-step" aria-controls="tabStep" aria-selected="true" data-tab="step">단계별 실습 (K = 3)</button><button role="tab" id="tb-auto" aria-controls="tabAuto" aria-selected="false" data-tab="auto">대용량 자동 실행 (K = n)</button><button role="tab" id="tb-best" aria-controls="tabBest" aria-selected="false" data-tab="best">최적의 K 찾기</button></div>
 </div></header>
 <div id="tabStep" role="tabpanel" aria-labelledby="tb-step">
 
@@ -150,11 +150,19 @@ td.m{font-weight:700;color:var(--k)}
 .hrow .bar i{display:block;height:100%;background:var(--c1)}
 .hrow small{grid-column:2/4;color:var(--mut);font-size:13px;margin-top:-6px}
 .concept{margin-top:22px}
+.sseinfo{margin-top:24px}.sseinfo p{margin:8px 0}
+.sseul{margin:8px 0;padding-left:1.2em;font-size:15px}.sseul li{margin:4px 0}
+.sseex{background:var(--bg);border-radius:12px;padding:12px 14px;margin-top:10px;font-size:15px;font-variant-numeric:tabular-nums}
+.sseex div{padding:4px 0 4px 10px;border-left:4px solid var(--k);margin:4px 0;overflow-wrap:anywhere}
+.sseex .tot{border-left-color:var(--ink);font-weight:700;font-size:16px}
 .concept .eq{background:var(--bg);font-size:16px}
 #empty{color:var(--mut)}
 </style>
 <section class="lower"><div class="wrap">
-<div><h2>반복 기록</h2><div id="log"></div></div>
+<div><h2>반복 기록</h2><div id="log"></div>
+<div class="sseinfo"><h2>SSE란?</h2><p><b>SSE(Sum of Squared Errors, 오차제곱합)</b>는 각 점에서 <b>자기가 속한 군집의 중심점까지의 거리</b>를 제곱한 뒤 모든 점에 대해 더한 값입니다. 점들이 중심점 가까이 촘촘하게 모여 있을수록 작아지므로, 군집이 얼마나 잘 뭉쳐 있는지를 하나의 숫자로 보여 줍니다.</p>
+<div class="eq" style="--k:var(--c1)">SSE = d(점1, 자기 중심점)² + d(점2, 자기 중심점)² + … + d(점n, 자기 중심점)²</div>
+<ul class="sseul"><li><b>작을수록 좋음</b>: 점과 중심점 사이가 가깝다는 뜻입니다.</li><li><b>왜 제곱할까?</b> 멀리 떨어진 점에 더 큰 벌점을 주고, √ 계산 없이 쉽게 다룰 수 있기 때문입니다.</li><li><b>K-평균은 SSE를 줄이는 방법</b>: 가장 가까운 중심점에 할당하기와 평균으로 옮기기, 두 단계 모두 SSE를 줄이거나 그대로 둡니다.</li></ul><div id="sseEx"></div></div></div>
 <div class="concept" style="margin-top:0"><h2>알아둘 식</h2>
 <div class="eq" style="--k:var(--c2)">유클리드 거리 d = √((x − cx)² + (y − cy)²)</div>
 <div class="eq" style="--k:var(--c3)">새 중심점 = 그 군집에 속한 점들의 x 평균, y 평균</div>
@@ -234,10 +242,61 @@ td.m{font-weight:700;color:var(--k)}
 </main>
 <section class="lower"><div class="wrap">
 <div><h2>반복할수록 줄어드는 SSE</h2><svg id="sse"></svg>
-<p class="sub">처음 몇 번의 반복에서 SSE가 크게 줄고, 그 뒤로는 거의 변하지 않다가 바뀐 점이 0개가 되면 멈춥니다.</p></div>
+<p class="sub">처음 몇 번의 반복에서 SSE가 크게 줄고, 그 뒤로는 거의 변하지 않다가 바뀐 점이 0개가 되면 멈춥니다.</p>
+<div class="sseinfo"><h2>SSE란?</h2><p><b>SSE(Sum of Squared Errors, 오차제곱합)</b>는 각 점에서 <b>자기가 속한 군집의 중심점까지의 거리</b>를 제곱한 뒤 모든 점에 대해 더한 값입니다. 점들이 중심점 가까이 촘촘하게 모여 있을수록 작아지므로, 군집이 얼마나 잘 뭉쳐 있는지를 하나의 숫자로 보여 줍니다.</p>
+<div class="eq" style="--k:var(--c1)">SSE = d(점1, 자기 중심점)² + d(점2, 자기 중심점)² + … + d(점n, 자기 중심점)²</div>
+<ul class="sseul"><li><b>작을수록 좋음</b>: 점과 중심점 사이가 가깝다는 뜻입니다.</li><li><b>왜 제곱할까?</b> 멀리 떨어진 점에 더 큰 벌점을 주고, √ 계산 없이 쉽게 다룰 수 있기 때문입니다.</li><li><b>K-평균은 SSE를 줄이는 방법</b>: 가장 가까운 중심점에 할당하기와 평균으로 옮기기, 두 단계 모두 SSE를 줄이거나 그대로 둡니다.</li></ul></div></div>
 <div class="elb"><h2>K는 몇 개가 좋을까?</h2>
 <p class="sub">K를 1부터 10까지 바꿔 가며 끝까지 군집화한 뒤 최종 SSE를 비교합니다. K가 커지면 SSE는 늘 줄어들지만, 줄어드는 폭이 갑자기 작아지는 꺾이는 지점(엘보우)이 적당한 K입니다. 줄을 누르면 그 K로 바뀝니다.</p>
 <button class="btn" id="eb">K = 1~10 비교하기</button><div id="elbow"></div></div>
+</div></section>
+</div>
+
+<div id="tabBest" role="tabpanel" aria-labelledby="tb-best" hidden>
+<style>
+#bcv{width:100%;aspect-ratio:1;display:block}
+.bcap{position:absolute;left:20px;top:18px;background:var(--ink);color:var(--bg);padding:4px 12px;border-radius:99px;font-size:14px;font-weight:700}
+.kpick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.kpick button{min-width:52px;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+.kpick button.on{background:var(--ink);color:var(--bg)}
+.kpick button:focus-visible,.thumbs button:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+.drops div{display:grid;grid-template-columns:5.2em minmax(0,1fr) 4em;gap:8px;align-items:center;margin:4px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.drops i{height:14px;background:var(--line);border-radius:5px;overflow:hidden}
+.drops em{display:block;height:100%;background:var(--c3)}
+.drops .low em{background:#a9afb8}.drops .kn span{color:var(--c1);font-weight:700}
+.sum3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.sum3 div{background:var(--card);border-radius:12px;padding:10px 12px}
+.sum3 small{display:block;color:var(--mut);font-size:13px}
+.sum3 b{display:block;font:600 30px/1.1 "IBM Plex Sans KR",sans-serif}
+.checks{list-style:none;padding:0;margin:8px 0}
+.checks li{padding:6px 0;border-bottom:1px solid var(--line);font-size:15px}
+.thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media(max-width:560px){.thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.thumbs button{background:var(--bg);border:2px solid transparent;border-radius:10px;padding:4px 4px 6px;cursor:pointer;color:var(--ink);font:inherit;font-size:13px;text-align:left}
+.thumbs button:disabled{cursor:default;opacity:.5}
+.thumbs button.sel{border-color:var(--c1)}
+.thumbs canvas{width:100%;aspect-ratio:1;display:block;border-radius:6px;background:var(--card)}
+.thumbs span{display:block;padding:2px 2px 0;font-variant-numeric:tabular-nums}
+#belb,#bsil{width:100%;height:230px;display:block;background:var(--bg);border-radius:12px}
+#belb text,#bsil text{fill:var(--mut);font-size:12px;font-family:"Noto Sans KR",sans-serif}
+#belb [data-k],#bsil [data-k]{cursor:pointer}
+.bl h2{font-size:22px;margin:18px 0 8px}.bl h2:first-child{margin-top:0}
+</style>
+<main class="wrap">
+<section>
+<div class="plotbox" style="position:relative"><canvas id="bcv" role="img" aria-label="최적의 K 찾기 산점도"></canvas><div class="bcap" id="bcap"></div></div>
+<div class="row" id="bview"></div>
+</section>
+<section class="side">
+<ol class="steps" id="bsteps"></ol>
+<div id="bpanel"></div>
+</section>
+</main>
+<section class="lower"><div class="wrap bl">
+<div><h2>K별 군집화 결과</h2><div class="thumbs" id="bthumbs"></div><p class="sub">썸네일을 누르면 위 그래프에 크게 보입니다.</p></div>
+<div><h2>엘보우: K에 따른 SSE</h2><svg id="belb"></svg>
+<p class="sub">SSE(오차제곱합)는 각 점에서 자기 군집 중심점까지의 거리를 제곱해 모두 더한 값입니다. 작을수록 점들이 중심점 가까이 모여 있다는 뜻이고, K가 커지면 중심점이 많아져 점마다 더 가까운 중심점이 생기므로 늘 줄어듭니다.</p>
+<h2>실루엣 점수</h2><svg id="bsil"></svg></div>
 </div></section>
 </div>
 
@@ -377,7 +436,7 @@ function drawPanel(){
     h+=`<p class="note">현재 중심점</p>${cenList()}${editBtn}`;
   }else if(S.phase==='update'){
     const hst=S.hist[S.hist.length-1];
-    h=`<h2>4. 중심점 갱신 · 반복 ${S.iter}</h2><p>${S.iter===1?'모든 점이 처음으로 군집에 할당되었습니다.':`이번 반복에서 군집이 바뀐 점은 <b>${hst.changes}개</b>입니다.`} 이제 각 군집에 속한 점들의 평균 위치로 중심점을 옮깁니다. 현재 SSE ${f(hst.sse)}</p>
+    h=`<h2>4. 중심점 갱신 · 반복 ${S.iter}</h2><p>${S.iter===1?'모든 점이 처음으로 군집에 할당되었습니다.':`이번 반복에서 군집이 바뀐 점은 <b>${hst.changes}개</b>입니다.`} 이제 각 군집에 속한 점들의 평균 위치로 중심점을 옮깁니다. 현재 SSE(점과 자기 중심점 사이 거리 제곱의 합) ${f(hst.sse)}</p>
     <div class="why"><b>평균으로 옮기는 이유</b><br>군집 안 점들의 평균 위치는 그 점들과의 거리 제곱 합이 가장 작아지는 지점입니다. 그래서 중심점을 평균으로 옮기면 SSE가 줄어들거나 그대로 유지되고, 이 과정을 반복하면 군집이 점점 안정됩니다.</div>
     ${S.upd.map(meanCard).join('')}
     <div class="row"><button class="btn pri" data-a="move">중심점 이동하고 다시 할당</button></div>${editBtn}`;
@@ -407,7 +466,18 @@ function drawPanel(){
   panel.innerHTML=h;
 }
 
+function drawSseEx(){
+  const el=document.getElementById('sseEx');if(!el)return;
+  const ready=S.pts.length&&S.pts.every(p=>p.d&&p.c>=0)&&S.hist.length;
+  if(!ready){el.innerHTML='<p class="sub">거리 계산을 한 번 끝까지 마치면, 지금 데이터로 SSE를 실제로 계산하는 과정이 여기에 나옵니다.</p>';return}
+  const nm=(p,i)=>p.added?'N'+p.added:'P'+(i+1);let tot=0;const subs=[];
+  const rows=[0,1,2].map(k=>{const m=S.pts.map((p,i)=>({p,i})).filter(o=>o.p.c===k);if(!m.length)return'';
+    const sub=m.reduce((s,o)=>s+o.p.d[k]**2,0);tot+=sub;subs.push(f(sub));
+    return`<div style="--k:${COL[k]}"><b style="color:${COL[k]}">C${k+1}</b> ${m.map(o=>`${f(o.p.d[k])}²`).join(' + ')} = <b>${f(sub)}</b><br><span class="sub">${m.map(o=>nm(o.p,o.i)).join(', ')}에서 C${k+1}까지의 거리를 각각 제곱</span></div>`}).join('');
+  el.innerHTML=`<div class="sseex"><b>지금 데이터로 계산해 보기 (반복 ${S.hist[S.hist.length-1].iter})</b>${rows}<div class="tot">SSE = ${subs.join(' + ')} = ${f(tot)}</div></div>`;
+}
 function drawLog(){
+  drawSseEx();
   const el=document.getElementById('log');
   if(!S.hist.length){el.innerHTML='<p id="empty">거리 계산을 한 번 마치면 반복마다 SSE와 바뀐 점 수가 여기에 쌓입니다.</p>';return}
   const mx=Math.max(...S.hist.map(h=>h.sse));
@@ -608,7 +678,7 @@ function draw(){
 }
 function ui(){
   const pct=A.iter?(A.changes/A.n*100):0;
-  $('big').innerHTML=`<div><small>반복</small><b>${A.iter}</b></div><div><small>군집이 바뀐 점</small><b>${A.iter?A.changes.toLocaleString('ko-KR'):'–'}</b><small>${A.iter?pct.toFixed(pct<1?2:1)+'%':'전체 '+A.n.toLocaleString('ko-KR')+'개'}</small></div><div><small>SSE</small><b>${A.iter?fmt(A.sse):'–'}</b></div>`;
+  $('big').innerHTML=`<div><small>반복</small><b>${A.iter}</b></div><div><small>군집이 바뀐 점</small><b>${A.iter?A.changes.toLocaleString('ko-KR'):'–'}</b><small>${A.iter?pct.toFixed(pct<1?2:1)+'%':'전체 '+A.n.toLocaleString('ko-KR')+'개'}</small></div><div><small>SSE (오차제곱합)</small><b>${A.iter?fmt(A.sse):'–'}</b></div>`;
   const st=$('status');st.className='status'+(A.done?' ok':'');
   const N=A.n.toLocaleString('ko-KR');
   st.textContent=A.stage==='ready'?`K = ${A.k}. 초기 중심점 ${A.k}개를 ${A.init==='rand'?'데이터에서 무작위로':'K-means++ 방식으로 서로 멀리'} 골랐습니다. 자동 실행이나 한 번 반복을 누르세요.`
@@ -668,16 +738,228 @@ const mo=new MutationObserver(draw);mo.observe(document.documentElement,{attribu
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 
 function showTab(t){
-  const auto=t==='auto';
-  $('tabStep').hidden=auto;$('tabAuto').hidden=!auto;
-  $('tb-step').setAttribute('aria-selected',!auto);$('tb-auto').setAttribute('aria-selected',auto);
+  const T=['step','auto','best'];if(!T.includes(t))t='step';const auto=t==='auto';
+  T.forEach(n=>{$('tab'+n[0].toUpperCase()+n.slice(1)).hidden=n!==t;$('tb-'+n).setAttribute('aria-selected',n===t)});
+  document.dispatchEvent(new CustomEvent('tabshow',{detail:t}));
   if(auto){if(!A.inited){A.inited=true;genData();reset()}else{draw();sseChart()}}
   else if(A.running){A.running=false;ui()}
 }
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;
   try{history.replaceState(null,'','#'+b.dataset.tab)}catch(_){location.hash=b.dataset.tab}showTab(b.dataset.tab)});
-window.addEventListener('hashchange',()=>showTab(location.hash==='#auto'?'auto':'step'));
-showTab(location.hash==='#auto'?'auto':'step');
+window.addEventListener('hashchange',()=>showTab(location.hash.slice(1)));
+showTab(location.hash.slice(1));
+}
+</script>
+<script>
+{
+const PAL=['#e4572e','#1f8a9c','#d99a1e','#6a4c93','#2f9e57','#d6457d','#3d5a80','#9c6b3c','#4fa3e0','#7a8a1e'];
+const $=id=>document.getElementById(id);
+const cv=$('bcv'),ctx=cv.getContext('2d');
+const N=10000,M=1000;
+const B={xs:null,ys:null,truth:null,G:0,diff:'clear',guess:4,step:0,max:0,res:[],running:false,cur:0,tok:0,sel:0,view:'raw',elbowPick:0,knee:0,sil:null,silBest:0,silRun:false,final:0,revealed:false,idx:null,D:null,inited:false};
+const probe=document.createElement('span');probe.style.display='none';document.body.appendChild(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fmt=v=>Math.round(v).toLocaleString('ko-KR');
+const gauss=()=>{let u=0;while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*Math.random())};
+const STEPS=['예상하기','K별 군집화','엘보우','실루엣','결정하기'];
+
+function gen(){
+  const G=3+Math.floor(Math.random()*5),clear=B.diff==='clear',sep=clear?2.7:1.9,gs=[];
+  for(let g=0;g<G;g++){let c,t=0;do{c={x:1.4+Math.random()*7.2,y:1.4+Math.random()*7.2};t++}while(t<200&&gs.some(o=>Math.hypot(o.x-c.x,o.y-c.y)<sep));
+    const s=clear?.36+Math.random()*.18:.62+Math.random()*.3;c.sx=s*(.8+Math.random()*.4);c.sy=s*(.8+Math.random()*.4);c.w=.6+Math.random();gs.push(c)}
+  const tw=gs.reduce((s,g)=>s+g.w,0),xs=new Float32Array(N),ys=new Float32Array(N),tr=new Int8Array(N);
+  for(let i=0;i<N;i++){let r=Math.random()*tw,g=0;while(r>gs[g].w&&g<G-1){r-=gs[g].w;g++}
+    const o=gs[g];let x,y,t=0;do{x=o.x+gauss()*o.sx;y=o.y+gauss()*o.sy;t++}while(t<20&&(x<.1||x>9.9||y<.1||y>9.9));
+    xs[i]=Math.min(9.9,Math.max(.1,x));ys[i]=Math.min(9.9,Math.max(.1,y));tr[i]=g}
+  const idx=new Int32Array(M),used=new Set();for(let j=0;j<M;){const i=Math.floor(Math.random()*N);if(!used.has(i)){used.add(i);idx[j++]=i}}
+  Object.assign(B,{xs,ys,truth:tr,G,idx,D:null});resetAll();
+}
+function resetAll(){B.tok++;Object.assign(B,{running:false,res:[],cur:0,step:0,max:0,sel:0,view:'raw',elbowPick:0,knee:0,sil:null,silBest:0,silRun:false,final:0,revealed:false})}
+function kpp(k){
+  const {xs,ys}=B,c=[],d2=new Float64Array(N).fill(Infinity);let i=Math.floor(Math.random()*N);c.push({x:xs[i],y:ys[i]});
+  while(c.length<k){const l=c[c.length-1];let tot=0;
+    for(let j=0;j<N;j++){const dx=xs[j]-l.x,dy=ys[j]-l.y,d=dx*dx+dy*dy;if(d<d2[j])d2[j]=d;tot+=d2[j]}
+    let r=Math.random()*tot,j=0;for(;j<N-1;j++){r-=d2[j];if(r<=0)break}c.push({x:xs[j],y:ys[j]})}
+  return c;
+}
+function km(k){
+  const {xs,ys}=B;let best=null;
+  for(let rep=0;rep<3;rep++){
+    let cen=kpp(k);const lab=new Int8Array(N).fill(-1);let sse=0;
+    for(let it=0;it<100;it++){
+      let ch=0;sse=0;const cx=cen.map(c=>c.x),cy=cen.map(c=>c.y);
+      for(let i=0;i<N;i++){let b=0,bd=Infinity;for(let j=0;j<k;j++){const dx=xs[i]-cx[j],dy=ys[i]-cy[j],d=dx*dx+dy*dy;if(d<bd){bd=d;b=j}}if(lab[i]!==b)ch++;lab[i]=b;sse+=bd}
+      if(it&&!ch)break;
+      const sx=new Float64Array(k),sy=new Float64Array(k),n=new Float64Array(k);
+      for(let i=0;i<N;i++){sx[lab[i]]+=xs[i];sy[lab[i]]+=ys[i];n[lab[i]]++}
+      cen=cen.map((o,j)=>n[j]?{x:sx[j]/n[j],y:sy[j]/n[j]}:o);
+    }
+    if(!best||sse<best.sse)best={k,lab,cen,sse};
+  }
+  return best;
+}
+function knee(){const s=B.res.map(r=>r.sse);for(let i=1;i<9;i++)if((s[i]-s[i+1])/s[i]<.2)return i+1;return 10}
+function distM(){if(B.D)return;const D=new Float32Array(M*M),{xs,ys,idx}=B;
+  for(let i=0;i<M;i++){const xi=xs[idx[i]],yi=ys[idx[i]];for(let j=i+1;j<M;j++){const d=Math.hypot(xi-xs[idx[j]],yi-ys[idx[j]]);D[i*M+j]=d;D[j*M+i]=d}}B.D=D}
+function silK(r){
+  const k=r.k,L=new Int8Array(M),cnt=new Float64Array(k),sums=new Float64Array(k);
+  for(let i=0;i<M;i++){L[i]=r.lab[B.idx[i]];cnt[L[i]]++}
+  let tot=0;
+  for(let i=0;i<M;i++){sums.fill(0);const o=i*M;for(let j=0;j<M;j++)sums[L[j]]+=B.D[o+j];
+    const own=L[i];if(cnt[own]<=1)continue;const a=sums[own]/(cnt[own]-1);let b=Infinity;
+    for(let c=0;c<k;c++)if(c!==own&&cnt[c])b=Math.min(b,sums[c]/cnt[c]);
+    tot+=(b-a)/Math.max(a,b)}
+  return tot/M;
+}
+async function runAll(){
+  if(B.running)return;B.running=true;B.res=[];const tok=++B.tok;panel();thumbs();elbow();
+  for(let k=1;k<=10;k++){B.cur=k;panel();await sleep(40);if(tok!==B.tok)return;
+    B.res[k-1]=km(k);B.sel=k;B.view='k';draw();thumbs();elbow();panel();
+    await sleep(reduce()?0:420);if(tok!==B.tok)return}
+  B.running=false;B.knee=knee();B.max=Math.max(B.max,1);panel();
+}
+async function runSil(){
+  if(B.silRun)return;B.silRun=true;const tok=B.tok;panel();await sleep(30);distM();B.sil=[];
+  for(let k=2;k<=10;k++){B.sil[k-1]=silK(B.res[k-1]);silChart();await sleep(reduce()?0:140);if(tok!==B.tok)return}
+  let bk=2;for(let k=3;k<=10;k++)if(B.sil[k-1]>B.sil[bk-1])bk=k;B.silBest=bk;B.silRun=false;B.max=Math.max(B.max,3);silChart();panel();
+}
+
+function plotPts(c,w,step,big){
+  const g=c.getContext('2d'),dpr=window.devicePixelRatio||1,px=Math.round(w*dpr);
+  if(c.width!==px){c.width=px;c.height=px}
+  g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,w);
+  const pad=big?Math.max(26,w*.06):4,s=(w-2*pad)/10,X=x=>pad+x*s,Y=y=>w-pad-y*s;
+  return{g,X,Y,pad};
+}
+function draw(){
+  const w=cv.clientWidth;if(!w||!B.xs)return;const {g,X,Y}=plotPts(cv,w,1,true);
+  g.strokeStyle=css('--line');g.lineWidth=1;g.beginPath();
+  for(let i=0;i<=10;i++){g.moveTo(X(i),Y(0));g.lineTo(X(i),Y(10));g.moveTo(X(0),Y(i));g.lineTo(X(10),Y(i))}g.stroke();
+  g.fillStyle=css('--mut');g.font='12px "Noto Sans KR",sans-serif';g.textAlign='center';for(let i=0;i<=10;i+=2)g.fillText(i,X(i),Y(0)+16);g.textAlign='right';for(let i=0;i<=10;i+=2)g.fillText(i,X(0)-6,Y(i)+4);
+  const r=w>480?2.1:1.7,{xs,ys}=B,res=B.res[B.sel-1];
+  const lab=B.view==='k'&&res?res.lab:B.view==='truth'?B.truth:null,k=lab?(B.view==='k'?res.k:B.G):0;
+  g.globalAlpha=.7;
+  if(!lab){g.fillStyle='#8d949e';for(let i=0;i<N;i++)g.fillRect(X(xs[i])-r/2,Y(ys[i])-r/2,r,r)}
+  else for(let c=0;c<k;c++){g.fillStyle=PAL[c];for(let i=0;i<N;i++)if(lab[i]===c)g.fillRect(X(xs[i])-r/2,Y(ys[i])-r/2,r,r)}
+  g.globalAlpha=1;
+  if(B.view==='k'&&res){const ink=css('--ink');res.cen.forEach((c,j)=>{const x=X(c.x),y=Y(c.y);g.beginPath();g.arc(x,y,9,0,7);g.fillStyle=PAL[j];g.fill();g.lineWidth=3;g.strokeStyle=ink;g.stroke();
+    g.strokeStyle='#fff';g.lineWidth=2.2;g.beginPath();g.moveTo(x-4.5,y);g.lineTo(x+4.5,y);g.moveTo(x,y-4.5);g.lineTo(x,y+4.5);g.stroke()})}
+  $('bcap').textContent=B.view==='k'&&res?`K = ${res.k} 결과 · SSE ${fmt(res.sse)}`:B.view==='truth'?`원래 그룹 ${B.G}개 (정답)`:`점 ${N.toLocaleString('ko-KR')}개 · 정답 없음`;
+  $('bview').innerHTML=`<button class="btn ${B.view==='raw'?'pri':''}" data-v="raw">점만 보기</button>`+(B.sel?`<button class="btn ${B.view==='k'?'pri':''}" data-v="k">K = ${B.sel} 결과</button>`:'')+(B.revealed?`<button class="btn ${B.view==='truth'?'pri':''}" data-v="truth">원래 그룹 (정답)</button>`:'');
+}
+function thumbs(){
+  const el=$('bthumbs');
+  if(el.children.length!==10)el.innerHTML=Array.from({length:10},(_,i)=>`<button type="button" data-k="${i+1}"><canvas></canvas><span></span></button>`).join('');
+  [...el.children].forEach((b,i)=>{const r=B.res[i];b.disabled=!r;b.classList.toggle('sel',!!r&&B.view==='k'&&B.sel===i+1);
+    b.querySelector('span').textContent=r?`K = ${i+1} · ${fmt(r.sse)}`:`K = ${i+1}`;
+    const c=b.querySelector('canvas'),w=c.clientWidth;if(!w)return;const {g,X,Y}=plotPts(c,w,4,false);
+    if(!r)return;g.globalAlpha=.8;for(let j=0;j<i+1;j++){g.fillStyle=PAL[j];for(let p=0;p<N;p+=3)if(r.lab[p]===j)g.fillRect(X(B.xs[p])-.75,Y(B.ys[p])-.75,1.5,1.5)}
+    g.globalAlpha=1;r.cen.forEach(cc=>{g.beginPath();g.arc(X(cc.x),Y(cc.y),3.2,0,7);g.fillStyle='#fff';g.fill();g.lineWidth=1.5;g.strokeStyle='#15181c';g.stroke()})});
+}
+function elbow(){
+  const svg=$('belb'),w=svg.clientWidth,h=230;if(!w)return;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  if(!B.res.length){svg.innerHTML=`<text x="${w/2}" y="${h/2}" text-anchor="middle">2단계에서 K = 1~10을 실행하면 그려집니다.</text>`;return}
+  const L=58,R=18,T=22,Bt=34,mx=B.res[0].sse,gx=k=>L+(w-L-R)*(k-1)/9,gy=v=>T+(h-T-Bt)*(1-v/mx);
+  let s=`<line x1="${L}" y1="${gy(0)}" x2="${w-R}" y2="${gy(0)}" stroke="var(--line)"/><text x="${L-8}" y="${gy(0)+4}" text-anchor="end">0</text><text x="${L-8}" y="${gy(mx)+4}" text-anchor="end">${fmt(mx)}</text>`;
+  for(let k=1;k<=10;k++)s+=`<text x="${gx(k)}" y="${h-14}" text-anchor="middle">${k}</text>`;
+  s+=`<text x="${w-R}" y="${h-1}" text-anchor="end">K →</text>`;
+  s+=`<polyline points="${B.res.map(r=>gx(r.k)+','+gy(r.sse)).join(' ')}" fill="none" stroke="#d99a1e" stroke-width="2.5"/>`;
+  const showKnee=B.knee&&(B.elbowPick||B.step>2);
+  B.res.forEach(r=>{const x=gx(r.k),y=gy(r.sse),on=B.view==='k'&&B.sel===r.k;
+    if(showKnee&&r.k===B.knee)s+=`<circle cx="${x}" cy="${y}" r="13" fill="none" stroke="#e4572e" stroke-width="2.5"/><text x="${x+14}" y="${y-14}" style="fill:#e4572e;font-weight:700">꺾임(계산)</text>`;
+    if(B.elbowPick===r.k)s+=`<text x="${x}" y="${y+26}" text-anchor="middle" style="fill:var(--ink);font-weight:700">내 선택</text>`;
+    s+=`<circle data-k="${r.k}" cx="${x}" cy="${y}" r="${on?8:6}" fill="${on?'var(--ink)':'#d99a1e'}" stroke="var(--bg)" stroke-width="2"/><circle data-k="${r.k}" cx="${x}" cy="${y}" r="18" fill="transparent"/>`});
+  svg.innerHTML=s;
+}
+function silChart(){
+  const svg=$('bsil'),w=svg.clientWidth,h=230;if(!w)return;svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  if(!B.sil){svg.innerHTML=`<text x="${w/2}" y="${h/2}" text-anchor="middle">4단계에서 계산하면 그려집니다.</text>`;return}
+  const L=40,R=12,T=24,Bt=34,bw=(w-L-R)/9,gy=v=>T+(h-T-Bt)*(1-Math.max(0,v));
+  let s=[0,.25,.5,.75,1].map(v=>`<line x1="${L}" y1="${gy(v)}" x2="${w-R}" y2="${gy(v)}" stroke="var(--line)"/><text x="${L-6}" y="${gy(v)+4}" text-anchor="end">${v}</text>`).join('');
+  for(let k=2;k<=10;k++){const v=B.sil[k-1],x=L+bw*(k-2)+bw*.15,bwi=bw*.7;s+=`<text x="${x+bwi/2}" y="${h-14}" text-anchor="middle">${k}</text>`;
+    if(v===undefined)continue;const best=!B.silRun&&k===B.silBest;
+    s+=`<rect data-k="${k}" x="${x}" y="${gy(v)}" width="${bwi}" height="${gy(0)-gy(v)}" rx="4" fill="${best?'#e4572e':'#1f8a9c'}" opacity="${best?1:.75}"/><text x="${x+bwi/2}" y="${gy(v)-6}" text-anchor="middle" style="fill:${best?'#e4572e':'var(--ink)'};font-weight:${best?700:400}">${v.toFixed(2)}</text>`}
+  s+=`<text x="${w-R}" y="${h-1}" text-anchor="end">K →</text>`;
+  svg.innerHTML=s;
+}
+const kpick=(act,from,to,on)=>`<div class="kpick">${Array.from({length:to-from+1},(_,i)=>i+from).map(k=>`<button type="button" class="${k===on?'on':''}" data-b="${act}" data-k="${k}">${k}</button>`).join('')}</div>`;
+function panel(){
+  $('bsteps').innerHTML=STEPS.map((t,i)=>`<li><button type="button" class="${i===B.step?'on':i<=B.max?'ok':''}" data-go="${i}" ${i<=B.max?'':'disabled'} ${i===B.step?'aria-current="step"':''}><b>${i+1}</b>${t}</button></li>`).join('');
+  const NN=N.toLocaleString('ko-KR');let h='';
+  if(B.step===0){
+    h=`<h2>1. 몇 개로 나뉠까? 먼저 예상하기</h2><p>왼쪽에 점 ${NN}개가 있습니다. 색도, 정답(레이블)도 없는 데이터예요. 눈으로 보기에 몇 개의 무리로 나뉘어 보이나요?</p>
+    <div class="krow"><input type="range" id="bg" min="1" max="10" value="${B.guess}" aria-label="예상하는 군집 수"><output id="bgo">${B.guess}</output></div>
+    <div class="row"><button class="btn pri" data-b="guessOk">K = <span id="bgb">${B.guess}</span>로 예상하고 다음</button></div>
+    <details><summary>데이터 바꾸기</summary><div class="seg"><label><input type="radio" name="bdiff" value="clear" ${B.diff==='clear'?'checked':''}>뚜렷한 그룹</label><label><input type="radio" name="bdiff" value="fuzzy" ${B.diff==='fuzzy'?'checked':''}>애매한 그룹</label></div>
+    <button class="btn" data-b="newData">새 데이터 만들기</button><p class="sub">그룹 수(3~7개)는 무작위로 정해지고, 마지막 단계에서 공개됩니다.</p></details>`;
+  }else if(B.step===1){
+    h=`<h2>2. K를 1부터 10까지 모두 해 보기</h2><p>정답을 모르니 K를 하나씩 바꿔 가며 K-평균을 끝까지 실행해 봅니다. K마다 초기 중심점을 K-means++로 3번 잡아, SSE가 가장 작은 결과를 씁니다.</p>`;
+    if(B.running)h+=`<p><b>K = ${B.cur} 실행 중…</b></p><div class="prog"><i style="width:${(B.res.length)/10*100}%"></i></div>`;
+    else if(!B.res.length)h+=`<div class="row"><button class="btn pri" data-b="run">K = 1~10 차례로 실행</button></div>`;
+    else h+=`<div class="why"><b>SSE(오차제곱합)</b>는 각 점에서 자기 군집 중심점까지의 거리를 제곱해 모두 더한 값으로, 작을수록 군집이 촘촘하다는 뜻입니다. K가 커질수록 SSE는 계속 작아집니다. K = 1은 ${fmt(B.res[0].sse)}, K = 10은 ${fmt(B.res[9].sse)}예요. 그렇다면 SSE가 가장 작은 K = 10이 최적일까요? 아래 썸네일을 눌러 K별 결과를 크게 비교해 보세요.</div>
+      <div class="row"><button class="btn pri" data-b="to2">다음: 엘보우로 꺾이는 곳 찾기</button><button class="btn" data-b="run">다시 실행</button></div>`;
+  }else if(B.step===2){
+    const s=B.res.map(r=>r.sse),dr=s.slice(0,9).map((v,i)=>(v-s[i+1])/v),mx=Math.max(...dr),showK=!!B.elbowPick;
+    h=`<h2>3. 엘보우 방법</h2><p>K를 늘리면 SSE는 무조건 줄어듭니다. 점 하나하나를 군집으로 만들면 0이 되니까요. 그래서 SSE가 가장 작은 K가 아니라, <b>줄어드는 폭이 갑자기 작아지는 팔꿈치(elbow) 지점</b>을 찾습니다.</p>
+    <p class="sub">K를 하나 늘릴 때마다 SSE가 줄어드는 비율</p>
+    <div class="drops">${dr.map((d,i)=>`<div class="${showK&&i+1>=B.knee?'low':''} ${showK&&i+1===B.knee?'kn':''}"><span>K ${i+1} → ${i+2}</span><i><em style="width:${d/mx*100}%"></em></i><b>−${(d*100).toFixed(0)}%</b></div>`).join('')}</div>
+    <p><b>어디서 꺾였다고 생각하나요?</b> 엘보우 그래프와 위 막대를 보고 골라 보세요.</p>${kpick('elb',2,9,B.elbowPick)}`;
+    if(showK)h+=`<div class="why">내 선택은 K = ${B.elbowPick}. 계산 규칙(K를 하나 더 늘려도 SSE가 20% 미만으로만 줄어드는 첫 K)으로는 <b>K = ${B.knee}</b>입니다. ${B.elbowPick===B.knee?'같은 곳을 짚었어요!':'꺾이는 곳은 보는 사람마다 다르게 보일 수 있어요. 그래서 다른 지표로도 확인합니다.'}</div>
+      <div class="row"><button class="btn pri" data-b="to3">다음: 실루엣 점수로 확인</button></div>`;
+  }else if(B.step===3){
+    h=`<h2>4. 실루엣 점수로 확인하기</h2><p>엘보우는 눈으로 판단하는 부분이 있어 애매할 때가 많습니다. 실루엣 점수는 점마다 <b>자기 군집과는 가깝고 다른 군집과는 먼지</b>를 −1~1 사이 점수로 잽니다. 1에 가까울수록 잘 나뉜 것입니다.</p>
+    <div class="eq" style="--k:#1f8a9c">a = 같은 군집에 있는 다른 점들까지의 평균 거리</div>
+    <div class="eq" style="--k:#d99a1e">b = 가장 가까운 다른 군집의 점들까지의 평균 거리</div>
+    <div class="eq" style="--k:#e4572e">s = (b − a) ÷ max(a, b) &nbsp;→ 모든 점의 s를 평균한 값이 실루엣 점수</div>
+    <p class="sub">1만 개 전체로 계산하면 점 쌍이 약 5천만 개라 오래 걸려서, 무작위로 뽑은 1,000개 점으로 계산합니다. K = 1은 비교할 다른 군집이 없어 빠집니다.</p>`;
+    if(B.silRun)h+=`<p><b>계산 중…</b></p>`;
+    else if(!B.silBest)h+=`<div class="row"><button class="btn pri" data-b="sil">실루엣 점수 계산</button></div>`;
+    else h+=`<div class="verdict" style="--k:#e4572e"><small>실루엣 점수가 가장 높은 K</small><div>K = ${B.silBest} · ${B.sil[B.silBest-1].toFixed(3)}</div><small>엘보우가 가리킨 K는 ${B.knee}였습니다.</small></div>
+      <div class="row"><button class="btn pri" data-b="to4">다음: 최적의 K 결정하기</button></div>`;
+  }else{
+    h=`<h2>5. 최적의 K 결정하기</h2>
+    <div class="sum3"><div><small>내 눈 예상</small><b>${B.guess}</b></div><div><small>엘보우 (내 선택 ${B.elbowPick})</small><b>${B.knee}</b></div><div><small>실루엣 최고</small><b>${B.silBest}</b></div></div>
+    <p>세 근거를 보고 <b>최종 K</b>를 골라 보세요. 고르면 그 결과가 왼쪽에 크게 보입니다.</p>${kpick('final',1,10,B.final)}`;
+    if(B.final&&!B.revealed)h+=`<div class="row"><button class="btn pri" data-b="reveal">정답 공개</button></div>`;
+    if(B.revealed){const ok=v=>v===B.G?'<span class="good">맞음</span>':'<span class="bad">다름</span>';
+      h+=`<div class="verdict" style="--k:#1f8a9c"><small>정답</small><div>이 데이터는 ${B.G}개 그룹으로 만들었습니다</div><small>왼쪽에서 원래 그룹과 K = ${B.final} 결과를 번갈아 비교해 보세요.</small></div>
+      <ul class="checks"><li>내 눈 예상 K = ${B.guess} · ${ok(B.guess)}</li><li>엘보우 K = ${B.knee} · ${ok(B.knee)}</li><li>실루엣 최고 K = ${B.silBest} · ${ok(B.silBest)}</li><li><b>최종 선택 K = ${B.final}</b> · ${ok(B.final)}</li></ul>
+      <p class="note">실제 데이터에는 이런 정답이 없습니다. 그래서 엘보우와 실루엣 같은 지표를 함께 보고, 군집을 어디에 쓸지(예: 고객을 몇 그룹으로 나눠 관리할 수 있는지)까지 고려해 K를 정합니다. 그룹이 겹치는 애매한 데이터로도 도전해 보세요.</p>`}
+    h+=`<div class="row"><button class="btn" data-b="again">새 데이터로 다시 도전</button></div>`;
+  }
+  $('bpanel').innerHTML=h;
+}
+function go(i){B.step=i;B.max=Math.max(B.max,i);panel();elbow();silChart()}
+function selK(k){if(!B.res[k-1])return;B.sel=k;B.view='k';draw();thumbs();elbow()}
+$('bpanel').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;const k=+b.dataset.k;
+  switch(b.dataset.b){
+    case'guessOk':go(1);break;
+    case'newData':{const r=document.querySelector('input[name=bdiff]:checked');B.diff=r?r.value:'clear';gen();all();break}
+    case'run':runAll();break;
+    case'to2':go(2);break;
+    case'elb':B.elbowPick=k;selK(k);panel();elbow();break;
+    case'to3':go(3);break;
+    case'sil':runSil();break;
+    case'to4':go(4);break;
+    case'final':B.final=k;selK(k);panel();break;
+    case'reveal':B.revealed=true;B.view='truth';draw();thumbs();panel();break;
+    case'again':gen();all();break;
+  }});
+$('bpanel').addEventListener('input',e=>{if(e.target.id==='bg'){B.guess=+e.target.value;$('bgo').textContent=B.guess;$('bgb').textContent=B.guess}});
+$('bsteps').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b&&!b.disabled&&!B.running&&!B.silRun)go(+b.dataset.go)});
+$('bthumbs').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)selK(+b.dataset.k)});
+$('belb').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)selK(+b.dataset.k)});
+$('bsil').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)selK(+b.dataset.k)});
+$('bview').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;B.view=b.dataset.v;draw();thumbs();elbow()});
+function all(){draw();thumbs();elbow();silChart();panel()}
+const ro=new ResizeObserver(()=>{if(!$('tabBest').hidden)all()});[cv,$('belb'),$('bsil'),$('bthumbs')].forEach(el=>ro.observe(el));
+new MutationObserver(()=>{if(B.inited){draw();thumbs()}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{if(B.inited){draw();thumbs()}});
+function show(){if(!B.inited){B.inited=true;gen()}all()}
+document.addEventListener('tabshow',e=>{if(e.detail==='best')show();else if(B.running||B.silRun){B.tok++;B.running=false;B.silRun=false;if(B.res.length<10)B.res=[];panel()}});
+if(location.hash==='#best')show();
 }
 </script>
 </body></html>
